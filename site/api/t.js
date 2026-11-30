@@ -2,8 +2,7 @@
 // WhatsApp and other apps read the preview (name, year, synopsis, poster) from the meta tags here;
 // people who open the link are sent straight on to the title in the site.
 
-const SB_URL = "https://prnfnqvjirwuyafvsulk.supabase.co";
-const SB_KEY = "sb_publishable_mxaPvh6JxrmWlaOuR4LVkA_q0ll9ESM"; // public key; row-level security protects user data
+const cat = require("./_catalog");   // the site's static catalog files (site/cat), bundled with this function
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clip = (s, n) => (s && s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s || "");
@@ -15,11 +14,7 @@ module.exports = async function handler(req, res) {
   const app = `/?t=${id}`;
 
   let t = null;
-  try {
-    const cols = "id,type,title,title_he,year,end_year,overview_en,overview_he,poster_en,poster_he,backdrop,imdb_rating";
-    const r = await fetch(`${SB_URL}/rest/v1/titles?select=${cols}&id=eq.${id}`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` } });
-    if (r.ok) t = (await r.json())[0] || null;
-  } catch (e) { /* no preview; the redirect still works */ }
+  try { t = cat.withDetails(cat.byIds([id]))[0] || null; } catch (e) { /* no preview; the redirect still works */ }
 
   const he = lang === "he";
   const site = he ? "מה רואים · Ma Roim" : "Ma Roim · מה רואים";

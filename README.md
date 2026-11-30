@@ -9,7 +9,7 @@ A bilingual (Hebrew / English) catalog of about 58,000 US and Israeli movies and
 - **Catalog** with posters, synopses, cast, trailers, IMDb / Rotten Tomatoes / Metacritic scores, season tables and links to IMDb, Wikipedia and Metacritic — in Hebrew first, English on request.
 - **Where to watch:** pick your streaming services (Netflix, HBO Max, Prime Video, Apple TV, Disney+) and filter by them.
 - **Search** in both languages, including by actor or director, and across US/Israeli versions of the same show (Survivor finds הישרדות).
-- **Accounts:** "My list" and likes, stored per user in Supabase with Row Level Security.
+- **Accounts:** "My list" and likes, stored per user in Firebase (Authentication + Firestore, rules in `firebase/firestore.rules`).
 - **Ask AI:** a chat that recommends titles by searching the real database through tools, so it can only suggest titles that exist on the site. It weighs in the user's services and liked titles, and has a per-user daily limit.
 
 ## Architecture
@@ -18,7 +18,7 @@ A bilingual (Hebrew / English) catalog of about 58,000 US and Israeli movies and
  Wikidata · IMDb datasets · TMDB · Wikipedia (EN/HE) · OMDb
                 │  scripts/*.py   (weekly, GitHub Actions; API answers cached on the pipeline-cache branch)
                 ▼
- data/titles.json.gz  ──►  Supabase (PostgreSQL: titles, cast, tags, where to watch, users' lists)
+ data/titles.json.gz  ──►  site/cat/ (static gzipped JSON: cards, details, cast, people, search; scripts/static_catalog.py)
                 │                         ▲
                 ▼                         │ SQL functions (search, browse)
  site/  (static site on Vercel)  ─────────┘
@@ -30,7 +30,8 @@ A bilingual (Hebrew / English) catalog of about 58,000 US and Israeli movies and
 | Layer | Choice |
 |---|---|
 | Data pipeline | Python, run weekly by GitHub Actions |
-| Database | Supabase (PostgreSQL), SQL migrations in `supabase/` |
+| Catalog | Static files in `site/cat/` (no database); `supabase/` keeps the old SQL for reference |
+| Accounts | Firebase project `ma-roim`: Authentication (email/password) + Firestore |
 | Website | Vanilla JavaScript single-page app, PWA |
 | Hosting & API | Vercel (static site + serverless functions) |
 | AI | Anthropic Claude API with tool use |
@@ -60,7 +61,7 @@ About 58,000 titles: ~42,000 movies and ~16,000 TV series. Each has English and 
 
 ## Pipeline
 
-**Everything at once:** `bash scripts/update_all.sh` rebuilds the catalog from the sources, writes the site files and loads the database. It runs every Sunday on GitHub Actions (`.github/workflows/weekly-update.yml`, needs the `TMDB_TOKEN` and `SUPABASE_SECRET` repository secrets) and commits the new site files; Vercel then redeploys. Cached TMDB answers are kept on the `pipeline-cache` branch.
+**Everything at once:** `bash scripts/update_all.sh` rebuilds the catalog from the sources, writes the site files, including the catalog files in `site/cat/`. It runs every Sunday on GitHub Actions (`.github/workflows/weekly-update.yml`, needs the `TMDB_TOKEN` and `SUPABASE_SECRET` repository secrets) and commits the new site files; Vercel then redeploys. Cached TMDB answers are kept on the `pipeline-cache` branch.
 
 Extra steps it runs besides the list below: `tmdb_search_fill.py` (name-and-year TMDB match for titles the IMDb lookup missed), `wikidata_posters.py` (official posters from Wikidata), `providers.py` / `networks.py` / `us_services.py` / `watch_files.py` (where to watch).
 

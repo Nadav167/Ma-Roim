@@ -1,14 +1,17 @@
 // AI helper: POST /api/ask
 // Body: { messages: [{role: "user"|"assistant", content: string}], lang: "en"|"he", services: [TMDB provider ids the user has],
 //         liked: [title ids the user marked "I liked it"] }
-// Header: Authorization: Bearer <Supabase access token of a signed-in user>
+// Header: Authorization: Bearer <Firebase ID token of a signed-in user>
 // Returns: { message: string, ids: [title ids] }
 //
-// Claude answers by searching the real catalog through tools that call the Supabase database,
+// Claude answers by searching the real catalog (the site's static catalog files, ./_catalog.js) through tools,
 // so it can only recommend titles that exist on the site. Needs ANTHROPIC_API_KEY in Vercel.
+// Who is asking and how many questions they asked today: Firebase (the user's ID token, checked by Google,
+// and their own users/{uid}/aiSuggestions documents in Firestore, which also count toward the daily limit).
 
-const SB_URL = "https://prnfnqvjirwuyafvsulk.supabase.co";
-const SB_KEY = "sb_publishable_mxaPvh6JxrmWlaOuR4LVkA_q0ll9ESM"; // public key; row-level security protects user data
+const cat = require("./_catalog");
+const FB_API_KEY = "AIzaSyCT9puO2T7Vwq9LV0krL21aRn5TsxMpbrM";   // the site's public Firebase web key
+const FS = "https://firestore.googleapis.com/v1/projects/ma-roim/databases/(default)/documents";
 const MODEL = process.env.AI_MODEL || "claude-sonnet-5-5";
 const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT || 40);
 const MAX_ROUNDS = 6;
@@ -69,8 +72,6 @@ const TOOLS = [
   },
 ];
 
-const sbHeaders = token => ({ apikey: SB_KEY, Authorization: `Bearer ${token || SB_KEY}`, "Content-Type": "application/json" });
-
 function slim(t) {
   return {
     id: t.id, title: t.title, title_he: t.title_he || undefined, type: t.type, year: t.year, end_year: t.end_year || undefined,
@@ -79,12 +80,6 @@ function slim(t) {
     runtime_min: t.runtime_min || undefined, overview: (t.overview_en || t.overview_he || "").slice(0, 220) || undefined,
     tags: (t.tags || []).slice(0, 8),
   };
-}
-
-async function rpc(fn, args, token) {
-  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: "POST", headers: sbHeaders(token), body: JSON.stringify(args) });
-  if (!r.ok) throw new Error(`${fn} failed: ${r.status} ${(await r.text()).slice(0, 200)}`);
-  return r.json();
 }
 
 // ---------- "I liked it": titles similar to the liked ones get about a quarter of the weight ----------
@@ -124,7 +119,7 @@ async function runTool(name, input, token, myServices, likeCtx) {
     if (svc.length) args.on_services = [...new Set(svc)];
     else if (input.on_my_services) return { count: 0, results: [], note: "The user hasn't picked their services. Search without this filter and tell them they can pick services under Where to watch on any title." };
     args.lim = Math.min(Math.max(Number(input.limit) || 15, 1), 40);
-    let rows = (await rpc("find_titles", args, token)).filter(t => t.poster_en || t.poster_he);   // the site doesn't show titles without a poster
+    let rows = cat.withDetails(cat.findTitles(args));   // only titles with a poster are in the catalog
     if (likeCtx && likeCtx.scores.size) {   // re-rank: 75% the search's own order (popularity), 25% closeness to the user's likes
       const n = rows.length || 1, sc = t => (1 - LIKE_WEIGHT) * (1 - rows.indexOf(t) / n) + LIKE_WEIGHT * (likeCtx.scores.get(t.id) || 0);
       rows = [...rows].sort((a, b) => sc(b) - sc(a));
@@ -132,37 +127,57 @@ async function runTool(name, input, token, myServices, likeCtx) {
     return { count: rows.length, results: rows.map(t => withLike(slim(t), likeCtx)) };
   }
   if (name === "search_by_name") {
-    const rows = (await rpc("search_titles", { q: String(input.name || ""), lim: 8 }, token)).filter(t => t.poster_en || t.poster_he);
+    const rows = cat.withDetails(cat.searchTitles(String(input.name || ""), 8));
     return { count: rows.length, results: rows.map(t => withLike(slim(t), likeCtx)) };
   }
   if (name === "similar_to_my_likes") {
     if (!likeCtx || !likeCtx.scores.size) return { count: 0, results: [], note: "The user hasn't liked any titles yet (or none we have data for)." };
     const lim = Math.min(Math.max(Number(input.limit) || 15, 1), 30);
     const top = [...likeCtx.scores.entries()].sort((a, b) => b[1] - a[1]).slice(0, 120).map(([id]) => id);
-    const r = await fetch(`${SB_URL}/rest/v1/titles?select=*&id=in.(${top.join(",")})`, { headers: sbHeaders(token) });
-    let rows = (r.ok ? await r.json() : []).filter(t => (t.poster_en || t.poster_he) && t.listed !== false && !likeCtx.liked.has(t.id));
+    let rows = cat.byIds(top).filter(t => !likeCtx.liked.has(t.id));
     if (input.title_type) rows = rows.filter(t => t.type === input.title_type);
     if (input.min_year) rows = rows.filter(t => (t.year || 0) >= input.min_year);
     rows.sort((a, b) => likeCtx.scores.get(b.id) - likeCtx.scores.get(a.id));
-    return { count: Math.min(rows.length, lim), results: rows.slice(0, lim).map(t => withLike(slim(t), likeCtx)) };
+    return { count: Math.min(rows.length, lim), results: cat.withDetails(rows.slice(0, lim)).map(t => withLike(slim(t), likeCtx)) };
   }
   return { error: "unknown tool" };
 }
 
 const withLike = (o, likeCtx) => { const v = likeCtx && likeCtx.scores.get(o.id); if (v) o.like_match = Math.round(v * 100) / 100; return o; };
 
+// The signed-in user behind a Firebase ID token (Google checks the token), or null
 async function getUser(token) {
   if (!token) return null;
-  const r = await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${token}` } });
-  return r.ok ? r.json() : null;
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FB_API_KEY}`,
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: token }) });
+  const u = r.ok ? ((await r.json()).users || [])[0] : null;
+  return u && u.localId ? { id: u.localId, email: u.email } : null;
 }
 
+// Questions asked in the last 24 hours: the user's own users/{uid}/aiSuggestions documents
 async function usedToday(token, userId) {
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-  const r = await fetch(`${SB_URL}/rest/v1/ai_suggestions?select=id&user_id=eq.${userId}&created_at=gte.${since}`,
-    { headers: { ...sbHeaders(token), Prefer: "count=exact", Range: "0-0" } });
-  const m = /\/(\d+)$/.exec(r.headers.get("content-range") || "");
-  return m ? Number(m[1]) : 0;
+  const r = await fetch(`${FS}/users/${userId}:runAggregationQuery`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ structuredAggregationQuery: {
+      structuredQuery: { from: [{ collectionId: "aiSuggestions" }], where: { fieldFilter: { field: { fieldPath: "at" }, op: "GREATER_THAN_OR_EQUAL", value: { timestampValue: since } } } },
+      aggregations: [{ alias: "n", count: {} }] } }),
+  });
+  if (!r.ok) return 0;
+  const rows = await r.json();
+  return Number((((rows[0] || {}).result || {}).aggregateFields || {}).n?.integerValue || 0);
+}
+
+// Log the question (also counts toward the daily limit). The Firestore rules limit this to the user's own documents.
+function logSuggestion(token, userId, prompt, result) {
+  const str = v => ({ stringValue: String(v) });
+  return fetch(`${FS}/users/${userId}/aiSuggestions`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: {
+      prompt: str(prompt.slice(0, 2000)), answer: str(result.message.slice(0, 4000)),
+      titleIds: { arrayValue: { values: result.ids.map(str) } }, at: { timestampValue: new Date().toISOString() },
+    } }),
+  }).catch(() => {});
 }
 
 async function callClaude(body) {
@@ -211,8 +226,7 @@ module.exports = async function handler(req, res) {
     const liked = (Array.isArray(body.liked) ? body.liked : []).map(String).filter(id => /^[QMS]\d+$/.test(id)).slice(-60);
     let likeCtx = null, likedNames = [];
     if (liked.length) {
-      const [recs, lr] = await Promise.all([taste(req.headers.host),
-        fetch(`${SB_URL}/rest/v1/titles?select=id,title,title_he,year&id=in.(${liked.join(",")})`, { headers: sbHeaders(token) }).then(r => r.ok ? r.json() : []).catch(() => [])]);
+      const [recs, lr] = await Promise.all([taste(req.headers.host), cat.byIds(liked)]);
       likeCtx = { liked: new Set(liked), scores: likeScores(recs, liked) };
       likedNames = lr.map(t => `${t.title}${t.year ? ` (${t.year})` : ""}`);
     }
@@ -224,8 +238,7 @@ module.exports = async function handler(req, res) {
     // Discover sends the candidates itself (famous titles that fit the taste): one quick call that picks from them, no searching
     const pickFrom = (Array.isArray(body.pick_from) ? body.pick_from : []).map(String).filter(id => /^[QMS]\d+$/.test(id)).slice(0, 80);
     if (pickFrom.length) {
-      const r = await fetch(`${SB_URL}/rest/v1/titles?select=*&id=in.(${pickFrom.join(",")})`, { headers: sbHeaders(token) });
-      const rows = r.ok ? await r.json() : [];
+      const rows = cat.withDetails(cat.byIds(pickFrom));
       const ok = new Set(rows.map(t => t.id));
       const resp = await callClaude({
         model: MODEL, max_tokens: 1500, system: system(lang, myServices), tools: TOOLS.filter(t => t.name === "present_results"),
@@ -234,10 +247,7 @@ module.exports = async function handler(req, res) {
       });
       const present = resp.content.find(b => b.type === "tool_use" && b.name === "present_results");
       const result = present ? { message: String(present.input.message || ""), ids: (present.input.title_ids || []).map(String).filter(id => ok.has(id)).slice(0, 12) } : { message: "", ids: [] };
-      await fetch(`${SB_URL}/rest/v1/ai_suggestions`, {
-        method: "POST", headers: { ...sbHeaders(token), Prefer: "return=minimal" },
-        body: JSON.stringify({ user_id: user.id, prompt: history[history.length - 1].content.slice(0, 2000), title_ids: result.ids, answer: result.message.slice(0, 4000) }),
-      }).catch(() => {});
+      await logSuggestion(token, user.id, history[history.length - 1].content, result);
       return res.status(200).json(result);
     }
 
@@ -272,11 +282,7 @@ module.exports = async function handler(req, res) {
     }
     if (!result) result = { message: "", ids: [] };
 
-    // Log the question (also counts toward the daily limit). Row-level security limits this to the user's own rows.
-    await fetch(`${SB_URL}/rest/v1/ai_suggestions`, {
-      method: "POST", headers: { ...sbHeaders(token), Prefer: "return=minimal" },
-      body: JSON.stringify({ user_id: user.id, prompt: history[history.length - 1].content.slice(0, 2000), title_ids: result.ids, answer: result.message.slice(0, 4000) }),
-    }).catch(() => {});
+    await logSuggestion(token, user.id, history[history.length - 1].content, result);
 
     return res.status(200).json(result);
   } catch (e) {

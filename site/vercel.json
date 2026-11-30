@@ -53,6 +53,28 @@
           "value": "/"
         }
       ]
+    },
+    {
+      "source": "/cat/meta.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/cat/(.*).gz",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/gzip"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -60,5 +82,13 @@
       "source": "/t/:id",
       "destination": "/api/t?id=:id"
     }
-  ]
+  ],
+  "functions": {
+    "api/ask.js": {
+      "includeFiles": "cat/**"
+    },
+    "api/t.js": {
+      "includeFiles": "cat/**"
+    }
+  }
 }
