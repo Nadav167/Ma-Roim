@@ -1,0 +1,46 @@
+rules_version = '2';
+
+// Firestore security rules for Ma Roim (replace the Supabase row-level security policies).
+// Publish: Firebase console → project ma-roim → Firestore Database → Rules → paste → Publish.
+//
+// users/{uid}                         lang + chosen streaming services: the owner only
+// users/{uid}/watchlist|watched|likes/{titleId}    the owner only
+// users/{uid}/aiSuggestions/{id}      questions to the AI helper (site/api/ask.js writes them with the
+//                                     user's own token; they count toward the daily limit): read + create
+// reports/{titleId}/by/{uid}          "I saw it on…": anyone reads the counts, each user writes their own
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid)
+        && (request.method == 'get' || request.method == 'delete'
+            || request.resource.data.keys().hasOnly(['lang', 'services']));
+
+      match /{list}/{titleId} {
+        allow read, delete: if isOwner(uid) && list in ['watchlist', 'watched', 'likes'];
+        allow create, update: if isOwner(uid) && list in ['watchlist', 'watched', 'likes']
+          && titleId.size() <= 20 && request.resource.data.keys().hasOnly(['at']);
+      }
+
+      match /aiSuggestions/{id} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && request.resource.data.keys().hasOnly(['prompt', 'answer', 'titleIds', 'at'])
+          && request.resource.data.at is timestamp;
+      }
+    }
+
+    match /reports/{titleId}/by/{uid} {
+      allow read: if true;
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && titleId.size() <= 20
+        && request.resource.data.keys().hasOnly(['s']) && request.resource.data.s is list && request.resource.data.s.size() <= 20;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -9,17 +9,23 @@ judges the result on the site, often from his phone). Talk to him in plain langu
 - **Code**: this repo (GitHub `Nadav167/Ma-Roim`, private). The whole site is `site/index.html` (vanilla JS, one file).
 - **Hosting**: Vercel project `ma-roim`, root directory `site`, deploys on every push to `main`.
   Commits must be authored as `Nadav167 <173299564+Nadav167@users.noreply.github.com>` or Vercel blocks the deploy.
-- **Database**: Supabase (`prnfnqvjirwuyafvsulk`). Schema changes are SQL files in `supabase/` (numbered);
-  Nadav runs them himself in Supabase → SQL Editor. The publishable key in the site code is public by design.
-- **Serverless functions**: `site/api/ask.js` (AI helper, needs `ANTHROPIC_API_KEY` in Vercel),
-  `site/api/t.js` (shared-link previews for WhatsApp: `/t/<id>`).
-- **Secrets** (never commit): `.secrets/tmdb_token`, `.secrets/supabase_secret`, `.secrets/supabase_url`,
-  `.secrets/omdb_key`. In GitHub Actions they are the repository secrets `TMDB_TOKEN`, `SUPABASE_SECRET`, `OMDB_KEY`.
+- **Catalog**: static files, no database. `scripts/static_catalog.py` writes `site/cat/` (gzipped JSON: `cards`
+  for search/browse/person pages, `t/` details, `c/` cast, `p/` people, `ps/` people search, `tags`); the site and
+  `site/api/_catalog.js` unzip them. Vercel's free plan allows 100 MB of static files; the catalog is ~65 MB.
+- **Accounts and user data**: Firebase project `ma-roim` (Authentication email/password + Firestore). Layout and
+  permissions in `firebase/firestore.rules` (Nadav publishes them in the Firebase console). The web config in the
+  site code is public by design. Moved from Supabase on 2026-11-30 (Supabase paused the free project); the old SQL
+  stays in `supabase/` for reference only. The 2 old accounts were not moved.
+- **Serverless functions**: `site/api/ask.js` (AI helper, needs `ANTHROPIC_API_KEY` in Vercel; checks the user's
+  Firebase ID token and logs questions to `users/{uid}/aiSuggestions`), `site/api/t.js` (shared-link previews for
+  WhatsApp: `/t/<id>`). Both read the catalog files bundled with them (`vercel.json` → `functions.includeFiles`).
+- **Secrets** (never commit): `.secrets/tmdb_token`, `.secrets/omdb_key`. In GitHub Actions they are the repository
+  secrets `TMDB_TOKEN`, `OMDB_KEY`.
 
 ## Data pipeline
 `bash scripts/update_all.sh` rebuilds everything from Wikidata, IMDb datasets, TMDB, Hebrew/English Wikipedia and
-OMDb, writes the site files (`site/home.json`, `site/index.json`, `site/watch/*`), the dataset copies in `data/`,
-and loads Supabase. It runs every Sunday via `.github/workflows/weekly-update.yml`; TMDB/Wikipedia/OMDb answers are
+OMDb, writes the site files (`site/home.json`, `site/index.json`, `site/watch/*`, `site/cat/*`) and the dataset
+copies in `data/`. It runs every Sunday via `.github/workflows/weekly-update.yml`; TMDB/Wikipedia/OMDb answers are
 cached on the `pipeline-cache` branch. README.md lists every step.
 
 Title ids: `Q…` = Wikidata titles; `M…`/`S…` = Israeli movies/series added from TMDB (`scripts/tmdb_israeli.py`).
@@ -47,9 +53,8 @@ Title ids: `Q…` = Wikidata titles; `M…`/`S…` = Israeli movies/series added
   (Money Heist, big non-US series, BBC/UK nature documentaries) are listed in `data/keep_titles.csv` and added from
   TMDB by `scripts/tmdb_israeli.py`; to add more, append rows there (tmdb_type, tmdb_id).
 - **Streaming services in the picker**: Netflix, HBO Max, Prime Video, Apple TV, Disney+ (Disney+ from its US catalog).
-- **Likes** ("אהבתי", signed-in users only, table `likes`, `supabase/012_likes.sql`): Ask AI gives about 25% weight to titles
-  similar to the liked ones (TMDB co-recommendations from `site/taste/*.json`, `site/api/ask.js` LIKE_WEIGHT). The button stays
-  hidden until the table exists.
+- **Likes** ("אהבתי", signed-in users only, `users/{uid}/likes` in Firestore): Ask AI gives about 25% weight to titles
+  similar to the liked ones (TMDB co-recommendations from `site/taste/*.json`, `site/api/ask.js` LIKE_WEIGHT).
 - **My list** can be sorted by streaming service (a title shows under every service it's on; the visitor's services first)
   and filtered by Netflix / Apple TV (subscription + store) / Disney+ / HBO Max (chips under the sort).
 - **Phone layout**: no sideways page scrolling, no visible scrollbars, solid top bar, bottom bar flush to the bottom.

@@ -1,13 +1,13 @@
 // Offline helper for the installed app.
 // The page and catalog: network first (always the newest version online), cached copy when offline.
 // Library and icons: cached. Posters and photos: cached as you browse, capped at 400 images.
-// Never touches the database, the AI or anything else.
-const SHELL = "w2w-shell-v4", IMG = "w2w-img-v1", IMG_MAX = 400;
+// Catalog files (cat/*.gz): cached by version, capped at 300 files. Never touches accounts, the AI or anything else.
+const SHELL = "w2w-shell-v5", IMG = "w2w-img-v1", IMG_MAX = 400, CAT = "w2w-cat-v1", CAT_MAX = 300;
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(["./", "vendor/supabase.js", "manifest.webmanifest", "icons/icon-192.png"])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(["./", "vendor/firebase.js", "manifest.webmanifest", "icons/icon-192.png"])).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => ![SHELL, IMG].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => ![SHELL, IMG, CAT].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 async function networkFirst(req) {
   const c = await caches.open(SHELL);
@@ -29,6 +29,8 @@ self.addEventListener("fetch", e => {
   const u = new URL(req.url);
   if (u.origin === location.origin) {
     if (u.pathname.startsWith("/api/")) return;
+    // catalog files: their address carries the catalog version (?v=), so a cached copy is always right
+    if (u.pathname.startsWith("/cat/") && u.pathname.endsWith(".gz")) return e.respondWith(cacheFirst(req, CAT, CAT_MAX));
     if (req.mode === "navigate" || u.pathname.endsWith(".html") || u.pathname.endsWith(".json") || u.pathname.endsWith("sw.js")) return e.respondWith(networkFirst(req));
     if (u.pathname.includes("/vendor/") || u.pathname.includes("/icons/")) return e.respondWith(cacheFirst(req, SHELL));
     return e.respondWith(networkFirst(req));

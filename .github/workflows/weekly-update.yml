@@ -1,6 +1,6 @@
 # Rebuilds the Ma Roim catalog every week from Wikidata, IMDb, TMDB and Hebrew Wikipedia,
-# updates the database, and commits the new site files (Vercel then redeploys).
-# Needs two repository secrets: TMDB_TOKEN (TMDB API Read Access Token) and SUPABASE_SECRET (Supabase secret key).
+# writes the static catalog files (site/cat) and commits the new site files (Vercel then redeploys).
+# Needs the repository secret TMDB_TOKEN (TMDB API Read Access Token); OMDB_KEY is optional.
 name: Weekly catalog update
 
 on:
@@ -32,14 +32,11 @@ jobs:
       - name: Keys
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
-          SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
           OMDB_KEY: ${{ secrets.OMDB_KEY }}
         run: |
-          if [ -z "$TMDB_TOKEN" ] || [ -z "$SUPABASE_SECRET" ]; then echo "::error::Add the TMDB_TOKEN and SUPABASE_SECRET repository secrets"; exit 1; fi
+          if [ -z "$TMDB_TOKEN" ]; then echo "::error::Add the TMDB_TOKEN repository secret"; exit 1; fi
           mkdir -p .secrets
           printf %s "$TMDB_TOKEN" > .secrets/tmdb_token
-          printf %s "$SUPABASE_SECRET" > .secrets/supabase_secret
-          printf %s "https://prnfnqvjirwuyafvsulk.supabase.co" > .secrets/supabase_url
           if [ -n "$OMDB_KEY" ]; then printf %s "$OMDB_KEY" > .secrets/omdb_key; fi   # optional: IMDb posters
 
       - name: Previous data and caches
@@ -59,7 +56,7 @@ jobs:
         run: |
           git config user.name "Nadav167"
           git config user.email "173299564+Nadav167@users.noreply.github.com"
-          git add site/home.json site/index.json site/watch site/taste data
+          git add -A site/home.json site/index.json site/watch site/taste site/cat data
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Weekly catalog update $(date -u +%F)"
           # main may have moved during the run (site changes pushed meanwhile): put this commit on top, then push
