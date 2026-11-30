@@ -2289,6 +2289,9 @@ html[dir="rtl"] .trailer .play svg { transform: scaleX(-1); margin-inline-start:
       peopleIndex = null;
       if (view === "discover") render();
       const q = $("#q").value.trim(); if (q.length >= 2 && !$("#suggest").hidden) suggestNow(q);
+      // then the whole catalog's cards, quietly, so search, browse and person pages are instant later (cached for the week)
+      const idle = window.requestIdleCallback || (f => setTimeout(f, 2500));
+      idle(() => loadCards().catch(() => {}));
     }).catch(() => { if (tries < 4) setTimeout(() => loadIndex(tries + 1), 2000 * (tries + 1)); });
   }
   // First screen: home.json (rows + home titles). Then, in the background, index.json (6,000 popular titles for instant search).
