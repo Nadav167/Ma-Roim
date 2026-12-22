@@ -423,8 +423,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   display: grid; place-items: center; border: 2px solid rgba(255,255,255,.85); transition: transform .2s, background .2s; }
 .trailer:hover .play { transform: scale(1.06); background: var(--accent); border-color: var(--accent); }
 .trailer:hover .play svg { color: var(--accent-ink); }
-.trailer .play svg { width: 26px; height: 26px; margin-inline-start: 4px; color: #fff; }
-html[dir="rtl"] .trailer .play svg { transform: scaleX(-1); margin-inline-start: 0; margin-inline-end: 4px; }
+.trailer .play svg { width: 26px; height: 26px; margin-left: 4px; color: #fff; }   /* a play sign points right in both languages */
 .trailer .tlabel { position: absolute; bottom: 10px; inset-inline-start: 10px; background: rgba(16,13,10,.8); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 10px; }
 .trailer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .overview { margin: 0; font-size: 16px; line-height: 1.6; max-width: 64ch; color: #e2d9cc; }
