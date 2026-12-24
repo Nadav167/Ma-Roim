@@ -40,6 +40,16 @@ def top(pred, n=18):   # every row shows at most 18 titles (owner's rule)
     return [r["wikidata_id"] for r in by_votes if pred(r)][:n]
 def g(r, *names): return any(n in (r["genres"] or "") for n in names)
 
+# Psychological horror / thriller: subgenres, known only from the tags. Many titles carry both tags, so each goes
+# to one row: genre Horror -> horror; otherwise the thriller tag decides (Silence of the Lambs -> thriller).
+def psych(r):
+    tags = r.get("tags") or []
+    horror, thriller = "psychological horror" in tags, "psychological thriller" in tags
+    if not (horror or thriller): return None
+    return "psych-horror" if g(r, "Horror") or not thriller else "psych-thriller"
+# Every title of these rows, for their "Show all" page (the site's cards don't carry tags)
+full = {k: top(lambda r: psych(r) == k, None) for k in ("psych-horror", "psych-thriller")}
+
 shelves = [
     ("new", "New and popular", "חדש ופופולרי", top(lambda r: r["year"] >= datetime.date.today().year - 2)),
     ("movies", "Popular movies", "סרטים פופולריים", top(lambda r: r["type"] == "Movie")),
@@ -51,6 +61,8 @@ shelves = [
                                        key=lambda r: -(r["imdb_rating"] or 0))][:18]),
     ("comedy", "Comedy", "קומדיה", top(lambda r: g(r, "Comedy") and not g(r, "Animation"))),
     ("crime", "Crime and thrillers", "פשע ומתח", top(lambda r: g(r, "Crime", "Thriller"))),
+    ("psych-thriller", "Psychological thriller", "מתח פסיכולוגי", full["psych-thriller"][:18]),
+    ("psych-horror", "Psychological horror", "אימה פסיכולוגית", full["psych-horror"][:18]),
     ("scifi", "Sci-fi and fantasy", "מדע בדיוני ופנטזיה", top(lambda r: g(r, "Science Fiction", "Sci-Fi", "Fantasy"))),
     ("anim", "Animation", "אנימציה", top(lambda r: g(r, "Animation"))),
     ("docs", "Documentaries", "תיעודי", top(lambda r: g(r, "Documentary"))),
@@ -107,7 +119,7 @@ if mode == "preview":
 else:
     out = "site/catalog.json"
 
-cat = {"shelves": [{"key": k, "en": en, "he": he, "ids": ids} for k, en, he, ids in shelves],
+cat = {"shelves": [{"key": k, "en": en, "he": he, "ids": ids, **({"all": full[k]} if k in full else {})} for k, en, he, ids in shelves],
        "hero": hero, "items": items, "genres_he": HE_GENRE, "index": index_ids}
 os.makedirs(os.path.dirname(out), exist_ok=True)
 if mode == "site":
