@@ -61,7 +61,7 @@ shelves = [
                                        key=lambda r: -(r["imdb_rating"] or 0))][:18]),
     ("comedy", "Comedy", "קומדיה", top(lambda r: g(r, "Comedy") and not g(r, "Animation"))),
     ("crime", "Crime and thrillers", "פשע ומתח", top(lambda r: g(r, "Crime", "Thriller"))),
-    ("psych-thriller", "Psychological thriller", "מתח פסיכולוגי", full["psych-thriller"][:18]),
+    ("psych-thriller", "Psychological thriller", "מותחן פסיכולוגי", full["psych-thriller"][:18]),
     ("psych-horror", "Psychological horror", "אימה פסיכולוגית", full["psych-horror"][:18]),
     ("scifi", "Sci-fi and fantasy", "מדע בדיוני ופנטזיה", top(lambda r: g(r, "Science Fiction", "Sci-Fi", "Fantasy"))),
     ("anim", "Animation", "אנימציה", top(lambda r: g(r, "Animation"))),

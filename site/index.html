@@ -788,7 +788,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   let list = new Set(store.get("list", []));
   let watched = new Set(store.get("watched", []));
   let likes = new Set(), likesOn = false;   // "I liked it": signed-in users only (users/{uid}/likes in Firestore)
-  const BUILD = "2026-12-24.1100";
+  const BUILD = "2026-12-24.1215";
   let view = "home", heroIdx = 0, heroTimer = null, C = null;
   // Accounts and each user's lists: Firebase (Authentication + Firestore Lite, vendor/firebase.js).
   // The web config is public by design; firebase/firestore.rules decides who may read or write what.
@@ -1530,7 +1530,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   $("#drawer").addEventListener("click", e => { if (e.target.closest("[data-view], [data-auth]")) closeDrawer(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("drawer-open")) { e.stopImmediatePropagation(); closeDrawer(); } }, true);
   // ---------- Search: suggestions while typing, full results on Enter ----------
-  let searchQ = "", qT, sgSeq = 0, sgItems = [], sgIndex = -1;
+  let searchQ = "", qT, sgSeq = 0, sgDone = 0, sgItems = [], sgIndex = -1;
   function clearSearch() { searchQ = ""; $("#q").value = ""; hideSuggest(); }
   function hideSuggest() { const b = $("#suggest"); b.hidden = true; b.innerHTML = ""; $("#q").setAttribute("aria-expanded", "false"); sgItems = []; sgIndex = -1; }
   function runSearch(q) {
@@ -1594,17 +1594,19 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
     const keepP = sgLast.q && nq.startsWith(norm(sgLast.q)) ? sgLast.ppl : [];
     showSuggest(q, [...loc.ids, ...keepT], [...loc.ppl, ...keepP]);
   }
+  // Every keystroke asks for itself (the input handler), so an answer never starts another search: when several
+  // were waiting for the catalog together, they kept restarting each other forever and froze the page.
   async function suggestRemote(q) {
     const seq = ++sgSeq;
     if (q.length < 2) return;
     const [tIds, ppl] = await Promise.all([searchTitles(q, 25).catch(() => []), searchPeople(q, 10).catch(() => [])]);
     const cur = $("#q").value.trim();
-    if (!cur || $("#suggest").hidden && cur !== q) return;
+    if (seq < sgDone || !cur || $("#suggest").hidden && cur !== q) return;   // a newer answer is already shown
     if (!norm(cur).startsWith(norm(q))) return;               // typed something different meanwhile
+    sgDone = seq;
     const loc = localSuggest(cur);
     // catalog people first: their popularity covers all titles, not just the ones loaded on the page
     showSuggest(cur, [...loc.ids, ...tIds], [...ppl, ...loc.ppl.filter(() => !ppl.length)]);
-    if (seq !== sgSeq) suggestRemote(cur);                     // a newer query is waiting; fetch it too
   }
   function pickSuggestion(i) {
     const s = sgItems[i]; if (!s) return;
