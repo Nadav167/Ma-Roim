@@ -674,6 +674,9 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
 /* press and hold a poster (right click on a computer) */
 .card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .card img { -webkit-user-drag: none; }
+/* phones: holding a picture must not open the browser's own menu (Save image, Search with Google…). Chrome on iPhone looks for the
+   picture under the finger, so pictures step aside and the button or link around them gets the touch */
+@media (pointer: coarse) { img { -webkit-touch-callout: none; pointer-events: none; -webkit-user-select: none; user-select: none; } .ctx { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 .ctx { position: fixed; inset: 0; z-index: 48; background: rgba(8,6,4,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: fade .18s ease; }
 .ctx > .poster { position: fixed; max-width: none; box-shadow: 0 18px 44px rgba(0,0,0,.6), 0 0 0 1px var(--glass-line); animation: lift .34s var(--spring) both; }
 .ctx-menu { position: fixed; width: 232px; padding: 6px; border-radius: 20px; border: 1px solid var(--glass-line); display: grid; animation: ctx-in .3s var(--spring); }
@@ -1859,6 +1862,12 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     g.animate([{ transform: from }, { transform: "translateY(100%)" }], { duration: 260, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" });
     setTimeout(() => g.remove(), 270);
   }
+  // iPhone can leave "load when seen" pictures empty inside a sheet that slid into place: ask for the ones on screen, or close to it, outright
+  let wakeT = 0;
+  function wakeImgs() { wakeT = 0; document.querySelectorAll('#detail img[loading="lazy"]').forEach(im => { const b = im.getBoundingClientRect(); if (b.width && b.top < innerHeight * 1.8 && b.bottom > -300 && b.right > -400 && b.left < innerWidth + 400) im.loading = "eager"; }); }
+  const wakeSoon = () => { if (!wakeT) wakeT = setTimeout(wakeImgs, 120); };
+  $("#detail").addEventListener("animationend", wakeSoon); $("#detail").addEventListener("scroll", wakeSoon, { passive: true, capture: true });
+  new MutationObserver(wakeSoon).observe($("#detail"), { childList: true, subtree: true });
   $("#sheet-dim").onclick = () => closeDetail();
   { // pull the sheet down from its top to close it
     const d = $("#detail"); let y0 = null, x0 = 0, t0 = 0, dy = 0, drag = false;
@@ -2090,9 +2099,9 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const link = w && w.k ? `https://www.themoviedb.org/${w.k}/watch?locale=IL` : "https://www.justwatch.com/il";
     const mine = w ? [...new Set([...(w.s || []), ...(w.f || []), ...(w.u || [])])].filter(p => myServices.has(p)).map(provName) : [];
     const usLink = w && w.k ? `https://www.themoviedb.org/${w.k}/watch?locale=US` : "https://www.justwatch.com/us";
-    const tile = p => `<a class="prov ${myServices.has(p) ? "mine" : ""}" href="${esc(US_SVC.has(p) ? usLink : link)}" target="_blank" rel="noopener" title="${esc(provName(p))}"><img src="${provLogo(p)}" alt="${esc(provName(p))}" loading="lazy"></a>`;
+    const tile = p => `<a class="prov ${myServices.has(p) ? "mine" : ""}" href="${esc(US_SVC.has(p) ? usLink : link)}" target="_blank" rel="noopener" title="${esc(provName(p))}"><img src="${provLogo(p)}" alt="${esc(provName(p))}"></a>`;
     // Phone: one short line ("On your HBO Max ✓", or the first few logos) that opens the full row
-    const peek = all.slice(0, 4).map(p => `<img src="${provLogo(p)}" alt="" loading="lazy">`).join("");
+    const peek = all.slice(0, 4).map(p => `<img src="${provLogo(p)}" alt="">`).join("");
     const sum = `<button class="watch-sum" type="button" data-watch-toggle aria-expanded="${watchOpen}">
       ${mine.length ? `<span class="watch-mine">✓ ${esc(t("wMine")(mine.map(n => "⁨" + n + "⁩").join(", ")))}</span>` : `<span class="watch-sum-h">${t("wMore")}</span><span class="watch-peek">${peek}</span>`}${icon.down}</button>`;
     return `<section class="watch ${watchOpen ? "" : "collapsed"}">${sum}<div class="watch-head"><h2>${t("whereH")}</h2><button type="button" data-services>${t("wPick")}</button></div>
