@@ -735,8 +735,10 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   .detail-bg::after { background: linear-gradient(to bottom, rgba(16,13,10,.2), rgba(16,13,10,.96) 92%); }
   .detail-inner { padding-top: 26px; }
   .detail .back { background: rgba(38,31,24,.5); border-color: var(--glass-line); box-shadow: inset 0 1px 0 rgba(255,246,232,.24); margin-bottom: 20px; }
-  .sheet-dim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(6,5,3,.55); opacity: 0; pointer-events: none; transition: opacity .3s; will-change: opacity; }
-  html.locked .sheet-dim { opacity: 1; pointer-events: auto; }
+  .sheet-dim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(6,5,3,.55); opacity: 0; pointer-events: none; will-change: opacity; }   /* no transition: it replayed the fade once the sheet was gone, a dark flash */
+  html.locked .sheet-dim { opacity: 1; pointer-events: auto; touch-action: none; animation: fade .3s ease; }
+  html.locked { overflow: visible; }   /* the page stays as it is: switching its scrolling off and on made iPhone redraw it, a black flash on closing. The sheet and the dimmed strip keep the finger to themselves */
+  .detail-inner { min-height: calc(100% + 1px); }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 
@@ -1305,7 +1307,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       main.innerHTML = aboutView();
     } else if (view === "list") {
       const all = [...list].filter(id => C.items[id]);
-      if (!PROV) loadProv().then(() => { if (view === "list" && $("#detail").hidden) render(); });   // logos for the service filter
+      if (!PROV) loadProv().then(() => { if (view === "list") laterRender(); });   // logos for the service filter
       const f = LIST_SVC.find(x => x.key === listSvc), wait = f && needWatch(all);
       const ids = f && !wait ? all.filter(id => onSvc(id, f.ids)) : all;
       main.innerHTML = (all.length ? listHead(f && !wait ? ids.length : all.length) : head(t("listH"), "")) + `<div class="pad">${!all.length
@@ -1330,7 +1332,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const missing = ids.filter(id => C.items[id].wa === undefined);
     if (!missing.length && PROV) return false;
     Promise.all([loadProv(), ...missing.map(id => getWatch(id).catch(() => null).then(() => { if (C.items[id].wa === undefined) C.items[id].wa = null; }))])
-      .then(() => { if (view === "list" && $("#detail").hidden) render(); });
+      .then(() => { if (view === "list") laterRender(); });
     return true;
   }
   function listHead(n) {
@@ -1355,7 +1357,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     if (listSort === "svc") {   // where each title streams: load the where-to-watch data first, then draw again
       const missing = ids.filter(id => C.items[id].wa === undefined);
       if (missing.length || !PROV) {
-        Promise.all([loadProv(), ...missing.map(id => getWatch(id).catch(() => null).then(() => { if (C.items[id].wa === undefined) C.items[id].wa = null; }))]).then(() => { if (view === "list" && listSort === "svc" && $("#detail").hidden) render(); });
+        Promise.all([loadProv(), ...missing.map(id => getWatch(id).catch(() => null).then(() => { if (C.items[id].wa === undefined) C.items[id].wa = null; }))]).then(() => { if (view === "list" && listSort === "svc") laterRender(); });
         return `<p class="watch-note" style="font-size:14px">${t("svcLoading")}</p>`;
       }
     }
@@ -1483,14 +1485,18 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   function lockPage(on) { document.documentElement.classList.toggle("locked", on); }
   // The page under the sheet is only rebuilt when something on it changed: rebuilding it made closing stutter
   let drawn = "", pageStale = false, leaving = null;
+  const laterRender = () => { if ($("#detail").hidden) render(); else pageStale = true; };
   const pageKey = () => [view, searchQ, lang].join("|");
   function closeDetail() {
     hist = []; const d = $("#detail"), dim = $("#sheet-dim");
+    d.hidden = true;   // hidden before its motion is dropped, or it could show back in place for a frame
     if (leaving) { leaving.onfinish = null; leaving.cancel(); leaving = null; }
-    d.hidden = true; d.innerHTML = ""; d.style.transform = d.style.pointerEvents = ""; dim.style.opacity = dim.style.transition = ""; lockPage(false);
-    if (drawn === pageKey() && !pageStale && view !== "list") return;
+    dim.getAnimations().forEach(a => { a.onfinish = null; a.cancel(); });
+    setTimeout(() => { if (d.hidden) d.innerHTML = ""; }, 80); d.style.transform = d.style.pointerEvents = ""; dim.style.opacity = dim.style.transition = ""; lockPage(false);
+    if (drawn === pageKey() && !pageStale) return;
     const at = [...document.querySelectorAll("#main .row")].map(x => x.scrollLeft);   // keep the rows where they were
     render();
+    document.querySelectorAll("#main .poster img").forEach((im, i) => { if (i < 60) { im.decoding = "sync"; im.loading = "eager"; } });   // no dark moment while posters come back
     document.querySelectorAll("#main .row").forEach((x, i) => { if (at[i]) x.scrollLeft = at[i]; });
   }
   // Phone: the sheet slides out first, on its own, and only then is it cleared
@@ -1500,7 +1506,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const H = d.offsetHeight + 30, from = Math.max(0, new DOMMatrixReadOnly(getComputedStyle(d).transform).m42), left = H - from;
     const ms = Math.max(140, Math.min(280, speed > 0 ? left / Math.max(speed, 1.6) * 1.6 : 280)), ease = speed > .3 ? "cubic-bezier(.2,.6,.4,1)" : "cubic-bezier(.4,0,.7,1)";
     d.style.pointerEvents = "none"; d.style.animation = "none"; dim.style.transition = "none";
-    dim.animate([{ opacity: getComputedStyle(dim).opacity }, { opacity: 0 }], { duration: ms, easing: "linear", fill: "forwards" }).onfinish = e => { dim.style.opacity = 0; e.target.cancel(); };
+    dim.animate([{ opacity: getComputedStyle(dim).opacity }, { opacity: 0 }], { duration: ms, easing: "linear", fill: "forwards" });   // closeDetail clears it
     leaving = d.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${H}px,0)` }], { duration: ms, easing: ease, fill: "forwards" });
     leaving.onfinish = () => { closeDetail(); d.style.animation = ""; };
   }
@@ -1627,6 +1633,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       if (watched.has(id) && !m) p.insertAdjacentHTML("beforeend", `<span class="mark" title="${t("watched")}">${icon.check}</span>`);
       else if (!watched.has(id) && m) m.remove();
     });
+    if (view === "list") pageStale = true;
     const top = hist[hist.length - 1];
     if (!$("#detail").hidden) { if (top && top.k === "t" && top.id === id) { const d = $("#detail"), y = d.scrollTop; reopen(); d.scrollTop = y; } }
     else if (searchQ) return;
@@ -1830,6 +1837,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   $("#detail").addEventListener("animationend", wakeSoon); $("#detail").addEventListener("scroll", wakeSoon, { passive: true, capture: true });
   new MutationObserver(wakeSoon).observe($("#detail"), { childList: true, subtree: true });
   $("#sheet-dim").onclick = () => dismissDetail();
+  $("#sheet-dim").addEventListener("touchmove", e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   { // pull the sheet down from its top to close it: it follows the finger once per screen frame, and leaves at the finger's speed
     const d = $("#detail"), dim = $("#sheet-dim"); let y0 = null, x0 = 0, dy = 0, drag = false, raf = 0, H = 1, last = [];
     const put = () => { raf = 0; if (!drag) return; d.style.transform = `translate3d(0,${dy}px,0)`; dim.style.opacity = 1 - .85 * Math.min(1, dy / H); };
