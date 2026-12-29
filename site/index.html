@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: media-center shell. Fixed icon rail (bottom bar on phones), sticky search bar,
-   a featured hero, then horizontally scrolling poster shelves. Dark by design. */
+   horizontally scrolling poster shelves. Dark by design. */
 :root {
   --bg: #100d0a;          /* warm cinema black ("Marquee" palette, chosen 2026-10-31) */
   --surface: #1b1713;
@@ -113,20 +113,6 @@ html[lang="he"] .suggest h3 { letter-spacing: 0; }
 main { padding-bottom: 48px; }
 .pad { padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
 
-.hero { position: relative; margin-inline: max(24px, env(safe-area-inset-left, 0px)); border-radius: 18px; overflow: hidden;
-  min-height: 380px; display: flex; align-items: flex-end; background: var(--surface); isolation: isolate; }
-.hero img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; max-width: none; }
-.hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(to top, var(--bg) 2%, rgba(16,13,10,.75) 38%, rgba(16,13,10,.05) 75%),
-              linear-gradient(to right, rgba(16,13,10,.85), transparent 65%); }
-html[dir="rtl"] .hero::after { background: linear-gradient(to top, var(--bg) 2%, rgba(16,13,10,.75) 38%, rgba(16,13,10,.05) 75%),
-              linear-gradient(to left, rgba(16,13,10,.85), transparent 65%); }
-.hero-body { padding: 32px; max-width: 620px; display: grid; gap: 12px; }
-.hero h1 { margin: 0; font-size: clamp(28px, 4.4vw, 48px); line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; font-weight: 800; }
-.hero p { margin: 0; color: #ddd3c5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 60ch; }
-.hero-dots { position: absolute; bottom: 18px; inset-inline-end: 22px; display: flex; gap: 6px; }
-.hero-dots button { width: 8px; height: 8px; border-radius: 4px; border: 0; padding: 0; background: rgba(255,255,255,.35); cursor: pointer; transition: width .25s; }
-.hero-dots button[aria-current="true"] { width: 22px; background: var(--fg); }
 
 .meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .imdb { display: inline-flex; align-items: center; gap: 5px; color: var(--fg); font-weight: 700; }
@@ -503,7 +489,6 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   .wordmark { margin-inline-end: auto; }
   .top-logo { display: block; width: 28px; height: 28px; border-radius: 8px; flex: none; }
   /* banner on phones: IMDb, year and one genre (Rotten Tomatoes, Metacritic and a second genre are on the title page) */
-  .hero .meta .mini, .hero .meta .chip ~ .chip { display: none; }
   .acct .label { display: none; }
   .rail-about { display: none; }
   .about-btn { display: grid; width: 36px; height: 36px; }
@@ -556,8 +541,6 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   .watch-sum[aria-expanded="true"] svg { transform: rotate(180deg); }
   .acct { padding-inline: 8px; }
   .pad, .row { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .hero { margin-inline: max(16px, env(safe-area-inset-left, 0px)); margin-top: 16px; min-height: 340px; }
-  .hero-body { padding: 20px; }
   .row { gap: 10px; scroll-padding-inline: 16px; }
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
   .detail-inner { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -642,11 +625,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
 .search input, .acct { background: rgba(255,240,220,.09); border-color: var(--glass-line); box-shadow: inset 0 1px 0 rgba(255,246,232,.14); }
 .suggest, .share-menu, .ctx-menu { background: var(--glass-bg-2); border-color: var(--glass-line); box-shadow: var(--glass-rim);
   -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
-
-/* banner: the amber button stays the main one, the rest is glass over the picture */
-.hero .chip, .hero .btn:not(.primary) { background: rgba(38,31,24,.42); border-color: rgba(255,240,220,.24);
-  -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); box-shadow: inset 0 1px 0 rgba(255,246,232,.26); }
-.hero .btn.on { border-color: var(--ok); }
 
 /* Discover: a drop of glass that fills with amber (no blur: there are 50 of them) */
 .lk-mark { width: 32px; height: 32px; border: 1px solid rgba(255,255,255,.55);
@@ -767,11 +745,10 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --bar-bg: #231d17; --glass-bg: #231d17; --glass-bg-2: #231d17; --glass-line: #6b5c4b; }
-  .rail, .top::before, .top::after, .suggest, .share-menu, .ctx, .ctx-menu, .toast, .lk-bar, .composer form, .detail, .hero .chip, .hero .btn:not(.primary) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .rail, .top::before, .top::after, .suggest, .share-menu, .ctx, .ctx-menu, .toast, .lk-bar, .composer form, .detail { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .rail-rim { display: none; }
   .rail, .lk-bar, .composer form { background: #231d17; border-color: var(--glass-line); }
   .top::before { background: var(--bg); -webkit-mask: none; mask: none; } .detail { background: var(--bg); } .ctx { background: rgba(8,6,4,.88); }
-  .hero .chip, .hero .btn:not(.primary) { background: #231d17; }
 }
 @media (prefers-reduced-motion: reduce) { .card.mat, .lk.pop .lk-mark, .toast, .ctx, .ctx > .poster, .ctx-menu, .detail { animation: none; } .lk.pop .poster::after { content: none; } }
 </style>
@@ -958,7 +935,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   let watched = new Set(store.get("watched", []));
   let likes = new Set(), likesOn = false;   // "I liked it": signed-in users only (users/{uid}/likes in Firestore)
   const BUILD = "2026-12-24.1215";
-  let view = "home", heroIdx = 0, heroTimer = null, C = null;
+  let view = "home", C = null;
   // Accounts and each user's lists: Firebase (Authentication + Firestore Lite, vendor/firebase.js).
   // The web config is public by design; firebase/firestore.rules decides who may read or write what.
   const FB_CONFIG = { apiKey: "AIzaSyCT9puO2T7Vwq9LV0krL21aRn5TsxMpbrM", authDomain: "ma-roim.firebaseapp.com", projectId: "ma-roim",
@@ -1157,23 +1134,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     return `<section class="shelf"><div class="shelf-head pad"><h2>${esc(shelfName(s))}</h2></div>
       <div class="row">${s.ids.slice(0, ROW).map((shelfFilter(s) || {}).type ? cardNT : card).join("")}${shelfFilter(s) ? moreCard(`data-shelf="${s.key}"`) : ""}</div></section>`;
   }
-  function hero() {
-    const id = C.hero[heroIdx], it = C.items[id];
-    const g = it.g.slice(0, 2).map(x => `<span class="chip">${esc(genre(x))}</span>`).join("");
-    return `<section class="hero" id="hero">
-      ${it.b ? `<img class="bg" src="${it.b}" alt="">` : ""}
-      <div class="hero-body">
-        <div class="meta">${it.rt ? `<span class="imdb"><b>IMDb</b>${it.rt.toFixed(1)}</span>` : ""}${miniScores(it)}<span>${years(it)}</span>${g}</div>
-        <h1>${esc(title(it))}</h1>
-        <p>${esc(overview(it))}</p>
-        <div class="btns">
-          <button class="btn primary" type="button" data-open="${id}">${icon.info}${t("details")}</button>
-          <button class="btn ${list.has(id) ? "on" : ""}" type="button" data-list="${id}">${list.has(id) ? icon.check + t("added") : icon.plus + t("add")}</button>
-        </div>
-      </div>
-      <div class="hero-dots">${C.hero.map((_, i) => `<button type="button" aria-label="${i + 1}" data-hero="${i}" aria-current="${i === heroIdx}"></button>`).join("")}</div>
-    </section>`;
-  }
   const footer = () => "";   // credits live on the About page
 
   // ---------- Browse pages (full catalog from the database, 60 at a time) ----------
@@ -1322,7 +1282,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     if (toAi && !document.body.classList.contains("ai-mode") && scrollY) window.scrollTo(0, 0);   // go to the top first, or iPhone keeps the old scroll and shifts everything
     document.body.classList.toggle("ai-mode", toAi);
     if (toAi) try { setTopH(); } catch (e) { /* before startup finished: measured right after */ }   // the chat box sits on the bottom bar: measure it now
-    clearInterval(heroTimer);
     document.querySelectorAll(".nav-btn, .dr-item[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === view && !q ? "page" : "false"));
     movePill();
     if (view !== "browse" && !PAGES[view]) viewKey = view;
@@ -1331,8 +1290,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       return;
     }
     if (view === "home") {
-      main.innerHTML = hero() + C.shelves.map(shelf).join("") + footer();
-      heroTimer = setInterval(() => { if (!document.hidden && $("#detail").hidden) { heroIdx = (heroIdx + 1) % C.hero.length; swapHero(); } }, 9000);
+      main.innerHTML = C.shelves.map(shelf).join("") + footer();
     } else if (PAGES[view] || view === "browse") {
       if (PAGES[view]) {   // nav pages are browse pages with a fixed filter
         if (!browse || viewKey !== view) { viewKey = view; prevView = null; const pg = PAGES[view]; browse = { name: pg.name, f: pg.f, key: view, ids: [], total: null, counting: false, done: false, loading: false, err: false, rows: null }; }
@@ -1424,7 +1382,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       return `<section class="list-sec"><h2>${esc(name)} <span>${xs.length}</span></h2>${body}</section>`;
     }).join("");
   }
-  function swapHero() { const h = $("#hero"); if (h) h.outerHTML = hero(); }
 
   const norm = s => (s || "").toLowerCase().normalize("NFKD").replace(/[֑-ׇ]/g, "").replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
   let searchSeq = 0;
@@ -1651,7 +1608,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const top = hist[hist.length - 1];
     if (!$("#detail").hidden) { if (top && top.k === "t" && top.id === id) { const d = $("#detail"), y = d.scrollTop; reopen(); d.scrollTop = y; } }
     else if (searchQ) return;
-    else if (view === "home") swapHero(); else if (view === "list") render();
+    else if (view === "list") render();
   }
 
   function setLang(l, picked) {
@@ -1686,7 +1643,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     }
     else if (el.dataset.id) openDetail(el.dataset.id);
     else if (el.dataset.open) openDetail(el.dataset.open);
-    else if (el.dataset.hero) { heroIdx = +el.dataset.hero; swapHero(); }
     else if (el.dataset.close !== undefined) goBack();
     else if (el.dataset.person) openPerson(el.dataset.person);
     else if (el.dataset.list) {
@@ -1823,7 +1779,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     if (solid.matches || document.documentElement.classList.contains("locked")) return;
     const q = rail.getBoundingClientRect(), found = new Set();
     for (const y of [q.top + 1, q.top + h / 2, q.bottom - 1]) for (let x = q.left + 2; x < q.right; x += 42)
-      for (const n of document.elementsFromPoint(x, Math.min(y, innerHeight - 1))) if (n.classList.contains("poster") || n.classList.contains("hero")) { found.add(n); break; }
+      for (const n of document.elementsFromPoint(x, Math.min(y, innerHeight - 1))) if (n.classList.contains("poster")) { found.add(n); break; }
     if (!found.size) return;
     const u = under0.getContext("2d"); u.clearRect(0, 0, w, h);
     for (const n of found) {

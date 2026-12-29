@@ -41,6 +41,7 @@ Title ids: `Q…` = Wikidata titles; `M…`/`S…` = Israeli movies/series added
   that are simply different works are left as they are.
 - **Rows**: every row shows at most 18 titles plus a "Show all" card; full lists sorted by date or name are the
   only exception.
+- **Home page**: starts straight from the poster rows. The big rotating banner was removed on 2026-12-29 (Nadav: adds little).
 - **Years**: a series still running shows only its first year ("2023", never "2023–").
 - **Titles**: no Wikipedia disambiguation notes in names ("(סרט)", "(סדרת טלוויזיה עתידית)", "(TV series)"):
   `scripts/clean_titles.py`.
