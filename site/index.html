@@ -727,15 +727,15 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   .ai-scroll { padding-bottom: calc(var(--nav-h, 80px) + var(--comp-h, 60px) + 36px); }
 
   /* title and person pages: a sheet that slides up over the page and is pulled down to close */
-  .detail { top: calc(env(safe-area-inset-top, 0px) + 26px); border-radius: 28px 28px 0 0; background: rgba(16,13,10,.86); overscroll-behavior: none;
-    -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5); box-shadow: inset 0 1px 0 rgba(255,246,232,.3), 0 -12px 40px rgba(0,0,0,.5);
+  .detail { top: calc(env(safe-area-inset-top, 0px) + 26px); border-radius: 28px 28px 0 0; background: var(--bg); overscroll-behavior: none; will-change: transform;   /* solid: a blur here was redrawn on every frame of a drag */
+    box-shadow: inset 0 1px 0 rgba(255,246,232,.3), 0 -8px 24px rgba(0,0,0,.45);
     animation: sheet-up .42s cubic-bezier(.2,.9,.25,1); }
   .detail::before { content: ""; position: sticky; top: 8px; display: block; width: 40px; height: 5px; margin: 8px auto -13px; border-radius: 3px; background: rgba(255,246,232,.6); z-index: 3; }
   .detail-bg { border-radius: 28px 28px 0 0; }
   .detail-bg::after { background: linear-gradient(to bottom, rgba(16,13,10,.2), rgba(16,13,10,.96) 92%); }
   .detail-inner { padding-top: 26px; }
   .detail .back { background: rgba(38,31,24,.5); border-color: var(--glass-line); box-shadow: inset 0 1px 0 rgba(255,246,232,.24); margin-bottom: 20px; }
-  .sheet-dim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(6,5,3,.55); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .sheet-dim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(6,5,3,.55); opacity: 0; pointer-events: none; transition: opacity .3s; will-change: opacity; }
   html.locked .sheet-dim { opacity: 1; pointer-events: auto; }
 }
 @keyframes sheet-up { from { transform: translateY(100%); } }
@@ -1276,6 +1276,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
 
   let viewKey = "home";
   function render() {
+    drawn = pageKey(); pageStale = false;
     const main = $("#main");
     const q = searchQ;
     const toAi = view === "ai" && !q;
@@ -1424,6 +1425,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   function openDetail(id, push = true) {
     const it = C.items[id]; if (!it) return;
     if (push) hist.push({ k: "t", id });
+    stayOpen();
     const d = $("#detail"), p = poster(it);
     if (push) { watchOpen = false; ssOpen = false; }
     // RT and Metacritic already link from their score tiles
@@ -1479,15 +1481,35 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   document.addEventListener("pointerdown", () => { usedKeys = false; }, true);
   // while a title or person page is open, the page behind it doesn't scroll (one scroll area, not two)
   function lockPage(on) { document.documentElement.classList.toggle("locked", on); }
+  // The page under the sheet is only rebuilt when something on it changed: rebuilding it made closing stutter
+  let drawn = "", pageStale = false, leaving = null;
+  const pageKey = () => [view, searchQ, lang].join("|");
   function closeDetail() {
-    hist = []; const d = $("#detail");
-    if (!d.hidden) slideAway(d);
-    d.hidden = true; d.innerHTML = ""; d.style.transform = ""; lockPage(false);
-    const at = [...document.querySelectorAll("#main .row")].map(x => x.scrollLeft);   // the page shows behind the sheet: keep its rows where they were
+    hist = []; const d = $("#detail"), dim = $("#sheet-dim");
+    if (leaving) { leaving.onfinish = null; leaving.cancel(); leaving = null; }
+    d.hidden = true; d.innerHTML = ""; d.style.transform = d.style.pointerEvents = ""; dim.style.opacity = dim.style.transition = ""; lockPage(false);
+    if (drawn === pageKey() && !pageStale && view !== "list") return;
+    const at = [...document.querySelectorAll("#main .row")].map(x => x.scrollLeft);   // keep the rows where they were
     render();
     document.querySelectorAll("#main .row").forEach((x, i) => { if (at[i]) x.scrollLeft = at[i]; });
   }
-  function goBack() { hist.pop(); if (hist.length) reopen(); else closeDetail(); }
+  // Phone: the sheet slides out first, on its own, and only then is it cleared
+  function dismissDetail(speed = 0) {
+    const d = $("#detail"), dim = $("#sheet-dim"); if (leaving) return;
+    if (d.hidden || !phone.matches || calm.matches) { closeDetail(); return; }
+    const H = d.offsetHeight + 30, from = Math.max(0, new DOMMatrixReadOnly(getComputedStyle(d).transform).m42), left = H - from;
+    const ms = Math.max(140, Math.min(280, speed > 0 ? left / Math.max(speed, 1.6) * 1.6 : 280)), ease = speed > .3 ? "cubic-bezier(.2,.6,.4,1)" : "cubic-bezier(.4,0,.7,1)";
+    d.style.pointerEvents = "none"; d.style.animation = "none"; dim.style.transition = "none";
+    dim.animate([{ opacity: getComputedStyle(dim).opacity }, { opacity: 0 }], { duration: ms, easing: "linear", fill: "forwards" }).onfinish = e => { dim.style.opacity = 0; e.target.cancel(); };
+    leaving = d.animate([{ transform: `translate3d(0,${from}px,0)` }, { transform: `translate3d(0,${H}px,0)` }], { duration: ms, easing: ease, fill: "forwards" });
+    leaving.onfinish = () => { closeDetail(); d.style.animation = ""; };
+  }
+  function stayOpen() {   // another title was opened while the sheet was leaving
+    if (!leaving) return; const d = $("#detail"), dim = $("#sheet-dim");
+    leaving.onfinish = null; leaving.cancel(); leaving = null; hist = hist.slice(-1);
+    dim.getAnimations().forEach(a => { a.onfinish = null; a.cancel(); }); d.style.transform = d.style.pointerEvents = d.style.animation = dim.style.opacity = dim.style.transition = "";
+  }
+  function goBack() { hist.pop(); if (hist.length) reopen(); else dismissDetail(); }
 
   // Cast: home-page titles carry it in the catalog; others are fetched once and cached.
   // Fetching starts as soon as a poster is touched, before the details page opens.
@@ -1502,7 +1524,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       if (!C.items[id]) await ensureItems([id]);
       C.items[id] = { ...C.items[id], o: "", oh: "", ...data, f: 1 };
       const top = hist[hist.length - 1];
-      if (top && top.k === "t" && top.id === id && !$("#detail").hidden) openDetail(id, false);
+      if (top && top.k === "t" && top.id === id && !$("#detail").hidden && !leaving) openDetail(id, false);
     } catch (e) { /* keep what's shown */ } finally { delete filling[id]; }
   }
   const creditsCache = {};
@@ -1544,7 +1566,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   async function openPerson(pid, push = true) {
     if (push) hist.push({ k: "p", id: pid });
     const d = $("#detail");
-    d.dataset.id = ""; d.hidden = false; lockPage(true);
+    stayOpen(); d.dataset.id = ""; d.hidden = false; lockPage(true);
     const shell = (head, body) => `<div class="detail-inner"><button class="btn back" type="button" data-close>${icon.back}${t("back")}</button>${head}${body}</div>`;
     if (!personCache[pid]) d.innerHTML = shell(`<div class="person-head">${face(null)}</div>`, `<div class="grid">${'<div class="skeleton" style="aspect-ratio:2/3;height:auto"></div>'.repeat(6)}</div>`);
     if (push) d.scrollTop = 0;
@@ -1650,7 +1672,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     } else if (el.dataset.thumb) toggleMark("thumb", el.dataset.thumb);
     else if (el.dataset.watch) toggleMark("watch", el.dataset.watch);
   });
-  document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("#auth").hidden) $("#auth").hidden = true; else if (!$("#detail").hidden) closeDetail(); });
+  document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("#auth").hidden) $("#auth").hidden = true; else if (!$("#detail").hidden) dismissDetail(); });
   document.addEventListener("change", e => {
     if (e.target.id === "list-sort") { listSort = e.target.value; store.set("listSort", listSort); render(); return; }
     if (e.target.id !== "sort-sel") return;
@@ -1801,36 +1823,36 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   // The top bar gets its blur once the page has moved under it. (The menu bar keeps its full size while scrolling: Nadav's choice.)
   addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 4), { passive: true });
 
-  // Phone: the title sheet slides down when closed (a still copy does the moving, the real one is already gone)
-  function slideAway(d) {
-    if (!phone.matches || calm.matches) return;
-    const g = d.cloneNode(true), at = d.scrollTop, from = d.style.transform || "none";
-    g.querySelectorAll("iframe").forEach(x => x.remove());
-    [g, ...g.querySelectorAll("[id]")].forEach(x => x.removeAttribute("id"));
-    g.inert = true; g.setAttribute("aria-hidden", "true"); g.style.animation = "none"; g.style.pointerEvents = "none";
-    document.body.append(g); g.scrollTop = at;
-    g.animate([{ transform: from }, { transform: "translateY(100%)" }], { duration: 260, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" });
-    setTimeout(() => g.remove(), 270);
-  }
   // iPhone can leave "load when seen" pictures empty inside a sheet that slid into place: ask for the ones on screen, or close to it, outright
   let wakeT = 0;
   function wakeImgs() { wakeT = 0; document.querySelectorAll('#detail img[loading="lazy"]').forEach(im => { const b = im.getBoundingClientRect(); if (b.width && b.top < innerHeight * 1.8 && b.bottom > -300 && b.right > -400 && b.left < innerWidth + 400) im.loading = "eager"; }); }
   const wakeSoon = () => { if (!wakeT) wakeT = setTimeout(wakeImgs, 120); };
   $("#detail").addEventListener("animationend", wakeSoon); $("#detail").addEventListener("scroll", wakeSoon, { passive: true, capture: true });
   new MutationObserver(wakeSoon).observe($("#detail"), { childList: true, subtree: true });
-  $("#sheet-dim").onclick = () => closeDetail();
-  { // pull the sheet down from its top to close it
-    const d = $("#detail"); let y0 = null, x0 = 0, t0 = 0, dy = 0, drag = false;
-    const end = ok => { if (y0 == null) return; const go = ok && drag && (dy > 130 || (dy > 40 && dy / (Date.now() - t0) > .55)); y0 = null;
-      if (!drag) return; drag = false;
-      if (go) closeDetail(); else { d.style.transition = "transform .3s ease"; d.style.transform = ""; setTimeout(() => d.style.transition = "", 310); } };
-    d.addEventListener("touchstart", e => { y0 = null; if (!phone.matches || e.touches.length > 1 || d.scrollTop > 0) return; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now(); dy = 0; drag = false; }, { passive: true });
+  $("#sheet-dim").onclick = () => dismissDetail();
+  { // pull the sheet down from its top to close it: it follows the finger once per screen frame, and leaves at the finger's speed
+    const d = $("#detail"), dim = $("#sheet-dim"); let y0 = null, x0 = 0, dy = 0, drag = false, raf = 0, H = 1, last = [];
+    const put = () => { raf = 0; if (!drag) return; d.style.transform = `translate3d(0,${dy}px,0)`; dim.style.opacity = 1 - .85 * Math.min(1, dy / H); };
+    const end = ok => {
+      if (y0 == null) return; y0 = null; if (!drag) return;
+      cancelAnimationFrame(raf); put(); drag = false; raf = 0;
+      const now = performance.now(), a = last.find(x => now - x[0] < 100), z = last[last.length - 1], v = a && z[0] > a[0] ? (z[1] - a[1]) / (z[0] - a[0]) : 0;   // px per ms, over the last tenth of a second
+      if (ok && (v > .5 || (dy > 130 && v > -.2))) { dismissDetail(v); return; }
+      d.style.transition = "transform .32s cubic-bezier(.2,.9,.3,1)"; dim.style.transition = "opacity .32s"; d.style.transform = "translate3d(0,0,0)"; dim.style.opacity = 1;
+      setTimeout(() => { if (drag || leaving) return; d.style.transition = d.style.transform = dim.style.transition = dim.style.opacity = ""; }, 340);
+    };
+    d.addEventListener("touchstart", e => { y0 = null; if (!phone.matches || leaving || e.touches.length > 1 || d.scrollTop > 0) return; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; drag = false; last = []; }, { passive: true });
     d.addEventListener("touchmove", e => {
       if (y0 == null) return;
-      const p = e.touches[0]; dy = p.clientY - y0;
-      if (!drag) { if (Math.abs(dy) < 8 && Math.abs(p.clientX - x0) < 8) return; if (ctxEl || dy <= 0 || Math.abs(p.clientX - x0) > dy) { y0 = null; return; } drag = true; d.style.animation = "none"; }
+      const p = e.touches[0], m = p.clientY - y0;
+      if (!drag) {
+        if (Math.abs(m) < 8 && Math.abs(p.clientX - x0) < 8) return;
+        if (ctxEl || m <= 0 || Math.abs(p.clientX - x0) > m) { y0 = null; return; }
+        drag = true; y0 = p.clientY; H = d.offsetHeight; d.style.animation = "none"; d.style.transition = dim.style.transition = "none";   // starts from here, so it doesn't jump
+      }
       if (e.cancelable) e.preventDefault();
-      d.style.transform = `translateY(${Math.max(0, dy)}px)`;
+      dy = Math.max(0, p.clientY - y0); last.push([performance.now(), dy]); if (last.length > 12) last.shift();
+      if (!raf) raf = requestAnimationFrame(put);
     }, { passive: false });
     d.addEventListener("touchend", () => end(true)); d.addEventListener("touchcancel", () => end(false));
   }
@@ -2143,6 +2165,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       saveServices();
       if (pendingMine && myServices.size) { onlyMine = true; store.set("onlyMine", true); }
       pendingMine = false;
+      if (onBrowse() && onlyMine && !$("#detail").hidden) { resetBrowse(); pageStale = true; }
       if (!$("#detail").hidden) reopen(); else if (onBrowse() && onlyMine) { resetBrowse(); render(); }
       return;
     }
@@ -2576,7 +2599,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       if (C) refresh();   // the language stays what this device shows (Hebrew unless English was picked here)
     } catch (e) { /* keep what's on screen */ }
   }
-  function refresh() { if (!$("#detail").hidden) reopen(); else render(); }
+  function refresh() { if (!$("#detail").hidden) { pageStale = true; if (!leaving) reopen(); } else render(); }
 
   // Top bar: only "Sign in" when signed out. The account (email, sign out / sign in) lives in the side menu.
   function renderAcct() {
