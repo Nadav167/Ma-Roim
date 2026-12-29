@@ -42,9 +42,6 @@ Title ids: `Q…` = Wikidata titles; `M…`/`S…` = Israeli movies/series added
 - **Rows**: every row shows at most 18 titles plus a "Show all" card; full lists sorted by date or name are the
   only exception.
 - **Home page**: starts straight from the poster rows. The big rotating banner was removed on 2026-12-29 (Nadav: adds little).
-- **"For you" (בשבילך)**: the first home row, for visitors with 3+ marked titles (Discover picks + account likes). Same ranking as
-  Discover (`rankTaste`), on the device, no AI call; kept in localStorage (`w2w:forYou`), redone when marks change and once a day. One line
-  under the name says which marked titles it's based on; no reason on each poster. Others see a one-line invitation to Discover.
 - **Years**: a series still running shows only its first year ("2023", never "2023–").
 - **Titles**: no Wikipedia disambiguation notes in names ("(סרט)", "(סדרת טלוויזיה עתידית)", "(TV series)"):
   `scripts/clean_titles.py`.

@@ -293,11 +293,6 @@ a.score:hover { border-color: var(--muted); }
 .shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .shelf-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
 .shelf-head span { color: var(--muted); font-size: 13px; }
-#for-you .shelf-head { display: block; }
-#for-you .shelf-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fy-invite { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 26px; }
-.fy-invite p { margin: 0; font-weight: 600; font-size: 15px; line-height: 1.4; }
-.fy-invite .btn { flex: none; }
 .row { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; padding-block: 14px 22px; margin-block: -8px -10px;   /* room for the hover lift and glow, which a sideways-scrolling row would otherwise clip */
   padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px));
   scroll-padding-inline: max(24px, env(safe-area-inset-left, 0px)) max(24px, env(safe-area-inset-right, 0px));   /* snap to the padding, not the screen edge */
@@ -835,7 +830,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       dMin: n => `Mark ${n} more to get picks`, dTaste: "Your taste so far", dLikes: "You lean toward", dLess: "Less your thing",
       dKeep: "Edit my marks", dThinking: "Finding titles for your taste…", dSignIn: "Sign in to get your picks. Your choices are kept.",
       dLoading: "Loading titles…", movies: "Movies", series: "Series", israeli: "Israeli", mylist: "My list", ai: "Ask AI",
-      fyH: "For you", fyBy: (names, n) => `Based on ${names.join(", ")}${n ? ` and ${n} more you marked` : ""}`, fyInvite: "Mark 3 titles you liked and get a row made for you", fyGo: "Start",
       ilMovies: "Israeli movies", ilSeries: "Israeli series", showAll: "Show all", sortL: "Sort",
       whereH: "Where to watch in Israel", wStream: "Stream", wFree: "Free", wRent: "Rent", wBuy: "Buy", wNone: "Not available to stream or rent in Israel right now.",
       wMine: names => `On your ${names}`, wPick: "My services", wPickH: "My streaming services", wPickP: "Pick the services you have. Titles on them get a green check, and you can show only what’s on them.", wDone: "Done",
@@ -887,7 +881,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       dMin: n => `סמנו עוד ${n} כדי לקבל המלצות`, dTaste: "הטעם שלכם עד עכשיו", dLikes: "אתם נמשכים ל", dLess: "פחות בשבילכם",
       dKeep: "עדכנו את הסימונים", dThinking: "מחפש כותרים לפי הטעם שלכם…", dSignIn: "התחברו כדי לקבל המלצות. הבחירות שלכם נשמרות.",
       dLoading: "טוען כותרים…", movies: "סרטים", series: "סדרות", israeli: "ישראלי", mylist: "הרשימה שלי", ai: "שאל AI",
-      fyH: "בשבילך", fyBy: (names, n) => `לפי ${names.join(", ")}${n ? ` ועוד ${n} שסימנת` : ""}`, fyInvite: "סמנו 3 כותרים שאהבתם וקבלו שורה שמתאימה לכם", fyGo: "מתחילים",
       ilMovies: "סרטים ישראליים", ilSeries: "סדרות ישראליות", showAll: "הצג הכל", sortL: "מיון",
       whereH: "איפה לצפות בישראל", wStream: "סטרימינג", wFree: "בחינם", wRent: "השכרה", wBuy: "קנייה", wNone: "לא זמין כרגע לצפייה או להשכרה בישראל.",
       wMine: names => `זמין אצלכם ב-${names}`, wPick: "השירותים שלי", wPickH: "שירותי הסטרימינג שלי", wPickP: "בחרו את השירותים שיש לכם. כותרים שזמינים בהם יקבלו וי ירוק, ואפשר להציג רק אותם.", wDone: "סיום",
@@ -942,7 +935,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   let watched = new Set(store.get("watched", []));
   let likes = new Set(), likesOn = false;   // "I liked it": signed-in users only (users/{uid}/likes in Firestore)
   const BUILD = "2026-12-24.1215";
-  let view = "home", C = null, authKnown = false, likesOf = null, fy = store.get("forYou", null);   // fy: the "For you" row
+  let view = "home", C = null;
   // Accounts and each user's lists: Firebase (Authentication + Firestore Lite, vendor/firebase.js).
   // The web config is public by design; firebase/firestore.rules decides who may read or write what.
   const FB_CONFIG = { apiKey: "AIzaSyCT9puO2T7Vwq9LV0krL21aRn5TsxMpbrM", authDomain: "ma-roim.firebaseapp.com", projectId: "ma-roim",
@@ -1297,8 +1290,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       return;
     }
     if (view === "home") {
-      main.innerHTML = forYouHtml() + C.shelves.map((s, i) => shelf(s) + (i ? "" : forYouInvite())).join("") + footer();
-      forYouSoon();
+      main.innerHTML = C.shelves.map(shelf).join("") + footer();
     } else if (PAGES[view] || view === "browse") {
       if (PAGES[view]) {   // nav pages are browse pages with a fixed filter
         if (!browse || viewKey !== view) { viewKey = view; prevView = null; const pg = PAGES[view]; browse = { name: pg.name, f: pg.f, key: view, ids: [], total: null, counting: false, done: false, loading: false, err: false, rows: null }; }
@@ -1493,7 +1485,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     d.hidden = true; d.innerHTML = ""; d.style.transform = ""; lockPage(false);
     const at = [...document.querySelectorAll("#main .row")].map(x => x.scrollLeft);   // the page shows behind the sheet: keep its rows where they were
     render();
-    document.querySelectorAll("#main .row").forEach((x, i, all) => { const v = at[i - (all.length - at.length)]; if (v) x.scrollLeft = v; });   // a "For you" row may have joined at the top
+    document.querySelectorAll("#main .row").forEach((x, i) => { if (at[i]) x.scrollLeft = at[i]; });
   }
   function goBack() { hist.pop(); if (hist.length) reopen(); else closeDetail(); }
 
@@ -1613,7 +1605,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       if (watched.has(id) && !m) p.insertAdjacentHTML("beforeend", `<span class="mark" title="${t("watched")}">${icon.check}</span>`);
       else if (!watched.has(id) && m) m.remove();
     });
-    forYouSoon();
     const top = hist[hist.length - 1];
     if (!$("#detail").hidden) { if (top && top.k === "t" && top.id === id) { const d = $("#detail"), y = d.scrollTop; reopen(); d.scrollTop = y; } }
     else if (searchQ) return;
@@ -1640,7 +1631,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const el = e.target.closest("button, a"); if (!el) return;
     if (el.dataset.listSvc !== undefined) { listSvc = el.dataset.listSvc; store.set("listSvc", listSvc); render(); return; }
     if (el.dataset.view) { view = el.dataset.view; clearSearch(); if (!$("#detail").hidden) closeDetail(); render(); window.scrollTo(0, 0); }
-    else if (el.dataset.shelf === "for-you") openBrowse(() => t("fyH"), { ids: fy.ids }, view);
     else if (el.dataset.shelf) { const sh = C.shelves.find(x => x.key === el.dataset.shelf); openBrowse(() => shelfName(sh), shelfFilter(sh), view === "browse" ? prevView : view); }
     else if (el.dataset.more) { const m = moreTargets[+el.dataset.more]; browseSort = "new"; openBrowse(m.name, m.f, PAGES[view] ? view : prevView); }
     else if (el.dataset.backBrowse !== undefined) { view = prevView || "home"; browse = PAGES[view] ? browse : null; viewKey = ""; render(); window.scrollTo(0, 0); }
@@ -2351,8 +2341,8 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     }).catch(() => { delete tasteCache[type]; return null; });
     return tasteCache[type];
   }
-  async function rankTaste(type, pool, from = disc.picks[type]) {
-    const liked = new Set(from), Y = new Date().getFullYear();
+  async function rankTaste(type, pool) {
+    const liked = new Set(disc.picks[type]), Y = new Date().getFullYear();
     const df = {};
     for (const r of pool) for (const k of new Set([...(r.tags || []), ...(r.genres || []).map(g => "g:" + g)])) df[k] = (df[k] || 0) + 1;
     const keys = r => [...new Set([...(r.tags || []), ...(r.genres || []).map(g => "g:" + g)])];
@@ -2403,66 +2393,6 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       return { id: r.id, year: r.year, score, why: () => (recFrom[r.id] || [])[0] || closest(r) };
     }).sort((a, b) => b.score - a.score);
   }
-  // ---------- Home: "For you" ----------
-  // The first row, built on the device (no AI call) by the same ranking as Discover, from the titles marked there plus the account's
-  // "liked" ones. Kept in the browser with its cards, so it's there at once on the next visit; worked out again when the marks
-  // change, once a day (a small daily shuffle keeps it from going stale) and after a catalog update.
-  const fyWho = () => user ? user.id : "";
-  function fyMarks() { return [...new Set([...disc.picks.movie, ...disc.picks.tv, ...likes])]; }
-  function forYouHtml() {
-    if (!fy || (authKnown && fy.who !== fyWho())) return "";
-    for (const [id, it] of Object.entries(fy.items)) if (!C.items[id]) C.items[id] = it;
-    const by = fy.by.map(x => title(x));
-    return `<section class="shelf" id="for-you"><div class="shelf-head pad"><h2>${t("fyH")}</h2><p>${esc(t("fyBy")(by, fy.n - by.length))}</p></div>
-      <div class="row">${fy.ids.slice(0, ROW).map(id => card(id)).join("")}${moreCard('data-shelf="for-you"')}</div></section>`;
-  }
-  const fyReady = () => authKnown && (!user || likesOf === user.id);
-  const forYouInvite = () => fyReady() && !fy && fyMarks().length < 3 ? `<div class="pad"><div class="fy-invite"><p>${t("fyInvite")}</p><button class="btn" type="button" data-view="discover">${t("fyGo")}</button></div></div>` : "";
-  let fyT = 0, fyBusy = false;
-  function forYouSoon() { clearTimeout(fyT); fyT = setTimeout(() => makeForYou().catch(() => { fyBusy = false; }), 700); }
-  async function makeForYou() {
-    if (!C || !fyReady()) return;
-    if (fyBusy) { forYouSoon(); return; }
-    const marks = fyMarks(), who = fyWho(), now = new Date(), day = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-    const sig = [BUILD, day, ...[...marks].sort()].join();
-    if (marks.length < 3) { if (fy) { fy = null; store.set("forYou", null); showForYou(); } else if (!$(".fy-invite")) showForYou(); return; }
-    if (fy && fy.who === who && fy.sig === sig) return;
-    fyBusy = true;
-    await loadCards();
-    const known = marks.filter(id => C.items[id]), skip = new Set([...marks, ...watched, ...list]), out = {}, share = {};
-    const luck = id => { let h = 7; for (const c of day + id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return (h % 1000) / 1000; };
-    for (const type of ["movie", "tv"]) {
-      const from = known.filter(id => (C.items[id].ty === "tv" ? "tv" : "movie") === type).slice(-40); share[type] = from.length; out[type] = [];
-      if (!from.length) continue;
-      const pool = await tastePool(type); if (!pool) throw new Error("pool");
-      const seen = disc.picks[type].length ? new Set(topIds(type)) : new Set();   // shown in Discover and left unmarked
-      out[type] = (await rankTaste(type, pool, from)).filter(x => !skip.has(x.id) && !seen.has(x.id) && (C.items[x.id].p || C.items[x.id].ph)).slice(0, 80)
-        .map(x => ({ ...x, s: x.score * (0.95 + 0.1 * luck(x.id)) })).sort((a, b) => b.s - a.s);
-    }
-    // movies and series mixed by how many of each were marked, at least a fifth of each when both were
-    const both = share.movie && share.tv, m = both ? Math.max(.2, Math.min(.8, share.movie / (share.movie + share.tv))) : share.movie ? 1 : 0;
-    const mix = []; let im = 0, iv = 0;
-    while (mix.length < PAGE) { const a = out.movie[im], b = out.tv[iv]; if (!a && !b) break; if (a && (!b || im < m * (im + iv + 1) - 1e-9)) { mix.push(a); im++; } else { mix.push(b); iv++; } }
-    fyBusy = false;
-    if (who !== fyWho() || sig !== [BUILD, day, ...fyMarks().sort()].join()) { forYouSoon(); return; }   // changed meanwhile
-    if (!mix.length) return;
-    // the marked titles that brought in most of the row, for the line under its name
-    const why = {}; for (const x of mix.slice(0, ROW)) { const w = x.why(); if (w && C.items[w]) why[w] = (why[w] || 0) + 1; }
-    const by = Object.keys(why).sort((a, b) => why[b] - why[a]).slice(0, 2).map(id => ({ t: C.items[id].t, th: C.items[id].th }));
-    const items = {}; for (const x of mix) { const { t, th, ty, y, ye, il, g, rt, v, rs, ms, p, ph } = C.items[x.id]; items[x.id] = { t, th, ty, y, ye, il, g, rt, v, rs, ms, p, ph }; }
-    fy = { who, sig, ids: mix.map(x => x.id), n: known.length, by, items };
-    store.set("forYou", fy); showForYou();
-  }
-  function showForYou() {   // put the new row in place, unless that would move things under the visitor's finger
-    if (view !== "home" || searchQ || !$("#detail").hidden) return;
-    const old = $("#for-you"), inv = $(".fy-invite"), main = $("#main");
-    if (old ? old.querySelector(".row").scrollLeft !== 0 : scrollY > 40) return;
-    if (inv) inv.parentNode.remove();
-    if (old) old.remove();
-    main.insertAdjacentHTML("afterbegin", forYouHtml());
-    if (!fy && main.firstElementChild) main.firstElementChild.insertAdjacentHTML("afterend", forYouInvite());
-  }
-
   // more = true: ten more picks under the ones already shown ("More picks")
   async function discPicks(more) {
     const type = disc.type;
@@ -2638,7 +2568,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       ]);
       list = new Set(a.docs.map(d => d.id).reverse());   // oldest first, as the list is stored on the device
       watched = new Set(b.docs.map(d => d.id));
-      likesOn = true; likes = new Set(lk.docs.map(d => d.id)); likesOf = user.id;
+      likesOn = true; likes = new Set(lk.docs.map(d => d.id));
       const sv = pr.exists() ? pr.data().services : null;
       if (sv && sv.length) { myServices = new Set(sv.filter(p => PICK.includes(p))); store.set("services", sv); savedServices = [...sv].sort((a, b) => a - b).join(); }
       else if (myServices.size) { savedServices = null; saveServices(); }   // first sign-in on this device: keep what was picked here
@@ -2699,13 +2629,11 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const a = e.target.closest("[data-auth]"); if (a) { openAuth(a.dataset.auth); return; }
     if (e.target.closest("#sign-out")) { closeDrawer(); await fb.signOut(fbAuth); toast(t("bye")); return; }
   });
-  if (!fbOn) authKnown = true;
   if (fbOn) fb.onAuthStateChanged(fbAuth, u => {
-    const was = user && user.id; authKnown = true; fbUser = u; user = u ? { id: u.uid, email: u.email } : null;
+    const was = user && user.id; fbUser = u; user = u ? { id: u.uid, email: u.email } : null;
     renderAcct();
     if (user && user.id !== was) { setTimeout(syncFromServer, 0); if (view === "discover" && disc.stage === "result" && !disc.result) setTimeout(discPicks, 0); }
     if (!user && was) { list = new Set(); watched = new Set(); likes = new Set(); if (C) refresh(); }
-    if (!user) { if (fy && fy.who) { fy = null; store.set("forYou", null); if (C && view === "home" && $("#detail").hidden) render(); } forYouSoon(); }
   });
 
   const topBar = document.querySelector(".top");
