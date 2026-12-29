@@ -616,8 +616,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
    Never on every poster in a row: many blurs at once make scrolling slow on weaker phones.
    Without blur support, or with "reduce transparency" / "more contrast" on, the same parts turn solid. */
 :root {
-  --glass-bg: linear-gradient(rgba(255,246,232,.16), rgba(255,246,232,.05) 45%, rgba(255,246,232,.1)), rgba(24,19,14,.26); --glass-bg-2: rgba(30, 25, 20, .84);
-  --glass-fx: blur(7px) saturate(1.8) brightness(.72);
+  --glass-bg: linear-gradient(rgba(255,250,242,.13), rgba(255,250,242,.09)), rgba(34,30,26,.34); --glass-bg-2: rgba(30, 25, 20, .84);
+  --glass-fx: blur(6px) saturate(1.6) brightness(.76);
   --glass-line: rgba(255, 240, 220, .16);
   --glass-rim: inset 0 1px 0 rgba(255,246,232,.26), inset 0 -1px 0 rgba(255,246,232,.07), 0 10px 30px rgba(0,0,0,.42);
   --spring: cubic-bezier(.3, 1.45, .5, 1);
@@ -697,10 +697,11 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
 .composer .btn:not(.primary) { background: rgba(255,240,220,.1); border-color: transparent; }
 .ai-scroll { padding-bottom: calc(var(--comp-h, 60px) + 40px + env(safe-area-inset-bottom, 0px)); }
 
-/* clear glass needs its own edge: light caught along the top and bottom rims, and letters that hold over a bright poster */
-.rail::before, .lk-bar::before, .composer form::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
-  background: linear-gradient(115deg, rgba(255,252,245,.85), rgba(255,252,245,.16) 28%, rgba(255,252,245,.08) 65%, rgba(255,252,245,.6));
+/* the edge is a hairline of caught light, brightest at the top and bottom, almost gone at the sides */
+.rail::before, .lk-bar::before, .composer form::before, .rail-lens::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(rgba(255,252,245,.42), rgba(255,252,245,.1) 32%, rgba(255,252,245,.08) 68%, rgba(255,252,245,.3));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.rail-rim, .rail-lens { display: none; }
 .composer form { position: relative; }
 .sheet-dim { display: none; }
 @media (min-width: 721px) { .rail::before { content: none; } }
@@ -710,15 +711,29 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     padding: 5px; border: 1px solid var(--glass-line); border-radius: 28px; background: var(--glass-bg); box-shadow: var(--glass-rim);
     -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); }
   .rail::after { content: none; }
-  .rail, .lk-bar, .composer form { border-color: transparent; box-shadow: inset 0 0 14px rgba(255,248,236,.13), 0 10px 28px rgba(0,0,0,.4); }
-  .rail.lens { -webkit-backdrop-filter: url(#lens) blur(3px) saturate(1.8) brightness(.72); backdrop-filter: url(#lens) blur(3px) saturate(1.8) brightness(.72); }
-  .rail-pill { background: linear-gradient(rgba(255,248,236,.34), rgba(255,248,236,.14)); box-shadow: inset 0 1px 0 rgba(255,252,245,.6), inset 0 -1px 0 rgba(255,252,245,.2), 0 2px 8px rgba(0,0,0,.2); }
-  .rail .nav-btn svg { filter: drop-shadow(0 1px 2px rgba(0,0,0,.65)); }
-  .rail .nav-btn span { text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.6); }
-  .rail-pill { top: 5px; bottom: 5px; height: auto; border-radius: 23px; }
-  .rail .nav-btn { padding: 7px 1px 6px; color: #fff; gap: 0; border-radius: 23px; }
+  .rail, .lk-bar, .composer form { border-color: transparent; box-shadow: 0 0 0 .5px rgba(0,0,0,.4), 0 8px 26px rgba(0,0,0,.32); }
+  .rail { border: 0; border-radius: 40px; padding: 4px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .rail.lens { -webkit-backdrop-filter: url(#lens) blur(2.5px) saturate(1.6) brightness(.76); backdrop-filter: url(#lens) blur(2.5px) saturate(1.6) brightness(.76); }
+  .rail-pill { display: none; }
+  /* browsers that can't bend the live page: the bent posters are painted along the rim */
+  .rail-rim { display: block; position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; filter: blur(.8px) saturate(1.4) brightness(.7); }
+  /* the drop over the current page: a quiet dark capsule at rest, a clear magnifier while it moves. It holds an amber copy of the
+     buttons, so whatever is under it shows amber and enlarged; the white buttons are cut away exactly there */
+  .rail-lens { display: block; position: absolute; left: 0; top: 4px; bottom: 4px; border-radius: 40px; overflow: hidden; pointer-events: none; opacity: 0; will-change: transform;
+    background: rgba(0,0,0,calc(.3 * (1 - var(--lift, 0)))); box-shadow: 0 6px 18px rgba(0,0,0,calc(.35 * var(--lift, 0))); }
+  .rail-lens::before { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: var(--lift, 0);
+    background: radial-gradient(ellipse at 50% 0, rgba(255,255,255,.26), rgba(255,255,255,.07) 60%), linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,.07));
+    box-shadow: inset 2px 0 3px -1px rgba(120,220,255,.6), inset -2px 0 3px -1px rgba(255,140,110,.55), inset 0 -3px 5px -2px rgba(255,255,255,.4); }
+  .rail-lens::after { opacity: calc(.25 + .75 * var(--lift, 0)); }
+  .rail-lens-in { position: absolute; top: -4px; bottom: -4px; left: 0; padding: 4px; display: flex; align-items: stretch; }
+  .rail .nav-btn.ghost { color: var(--accent); }
+  .rail > .nav-btn[aria-current="page"] svg { color: inherit; }
+  .rail .ghost svg { fill: currentColor; fill-opacity: .3; }
+  .rail .nav-btn { padding: 8px 0 7px; color: #fff; gap: 0; border-radius: 40px; font-size: clamp(9.5px, 2.65vw, 11px); font-weight: 500; -webkit-tap-highlight-color: transparent; }
+  .rail .nav-btn svg { width: 24px; height: 24px; }
+  .rail .nav-btn > span { white-space: nowrap; overflow-wrap: normal; letter-spacing: -.01em; }
   .rail .nav-btn:hover { background: none; }
-  .rail .nav-btn span { max-height: 28px; padding-top: 4px; transition: max-height .28s ease, padding .28s ease, opacity .2s; }
+  .rail .nav-btn span { max-height: 28px; padding-top: 3px; transition: max-height .28s ease, padding .28s ease, opacity .2s; }
   .nav-small .rail .nav-btn span { max-height: 0; padding-top: 0; opacity: 0; overflow: hidden; }
   main { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
   .toast { bottom: calc(var(--nav-h, 80px) + 14px); }
@@ -748,6 +763,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --glass-bg: #231d17; --glass-bg-2: #231d17; --glass-line: #6b5c4b; }
   .rail, .top::before, .top::after, .suggest, .share-menu, .ctx, .ctx-menu, .toast, .lk-bar, .composer form, .detail, .hero .chip, .hero .btn:not(.primary) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .rail-rim { display: none; }
   .rail, .lk-bar, .composer form { background: #231d17; border-color: var(--glass-line); }
   .top::before { background: var(--bg); -webkit-mask: none; mask: none; } .detail { background: var(--bg); } .ctx { background: rgba(8,6,4,.88); }
   .hero .chip, .hero .btn:not(.primary) { background: #231d17; }
@@ -758,8 +774,9 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lens" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-  <feImage id="lens-map" x="0" y="0" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="44" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+  <feImage id="lens-map" x="0" y="0" preserveAspectRatio="none" result="map"/><feDisplacementMap in="SourceGraphic" in2="map" scale="66" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <nav class="rail" aria-label="Main">
+  <canvas class="rail-rim" aria-hidden="true"></canvas>
   <span class="rail-pill" aria-hidden="true"></span>
   <div class="brand" aria-hidden="true"><img src="icons/icon.svg?v=3" alt=""></div>
   <button class="nav-btn" data-view="home" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span data-t="home"></span></button>
@@ -769,6 +786,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   <button class="nav-btn" data-view="discover" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="8" height="13" rx="1.6"/><rect x="13.5" y="5" width="8" height="13" rx="1.6"/><path d="M12 2v3M12 19v3"/></svg><span data-t="discover"></span></button>
   <button class="nav-btn" data-view="ai" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/><circle cx="12" cy="12" r="3"/></svg><span data-t="ai"></span></button>
   <button class="nav-btn rail-about" data-view="about" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span data-t="about"></span></button>
+  <span class="rail-lens" aria-hidden="true"><span class="rail-lens-in"></span></span>
 </nav>
 
 <div class="drawer-bg" id="drawer-bg" hidden></div>
@@ -1704,9 +1722,11 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   $("#drawer").addEventListener("click", e => { if (e.target.closest("[data-view], [data-auth]")) closeDrawer(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("drawer-open")) { e.stopImmediatePropagation(); closeDrawer(); } }, true);
   // ---------- Liquid glass: moving parts ----------
-  const phone = matchMedia("(max-width: 720px)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const rail = document.querySelector(".rail"), phone = matchMedia("(max-width: 720px)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
   // The highlight that slides between the menu buttons
   function movePill() {
+    if (phone.matches) { aimLens(); return; }
+    document.querySelectorAll(".rail > .nav-btn").forEach(b => b.style.webkitMaskImage = b.style.maskImage = "");
     const pill = $(".rail-pill"), b = $('.nav-btn[aria-current="page"]');
     if (!b || !b.offsetWidth) { pill.style.opacity = 0; return; }
     const x = b.offsetLeft, y = phone.matches ? 0 : b.offsetTop;
@@ -1714,15 +1734,70 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     pill.style.width = b.offsetWidth + "px"; pill.style.height = phone.matches ? "" : b.offsetHeight + "px";
     pill.style.transform = `translate(${x}px, ${y}px)`; pill.style.opacity = 1;
   }
+  // Phone: the drop. Taps send it sliding over; a finger can also pick it up, drag it across the bar and let go on a page.
+  const drop = { on: false, x: 0, w: 0, v: 0, tx: 0, lift: 0, tl: 0, btn: null, held: false, raf: 0, t: 0, words: "" };
+  const navBtns = () => [...document.querySelectorAll(".rail > .nav-btn")].filter(b => b.offsetWidth);
+  function aimLens() {
+    const bs = navBtns(), b = bs.find(x => x.getAttribute("aria-current") === "page"), el = $(".rail-lens"), box = $(".rail-lens-in");
+    const words = bs.map(x => x.textContent).join("|");
+    if (words !== drop.words) { drop.words = words; box.innerHTML = bs.map(x => `<span class="nav-btn ghost">${x.innerHTML.replace(/ data-t="[^"]*"/g, "")}</span>`).join(""); }
+    box.style.width = rail.clientWidth + "px";
+    drop.on = !!b; el.style.opacity = b ? 1 : 0;
+    if (!b) { drop.btn = null; paintDrop(); return; }
+    const slide = drop.btn && drop.btn !== b && !calm.matches;
+    drop.btn = b; drop.w = b.offsetWidth; if (drop.held) return;
+    drop.tx = b.offsetLeft;
+    if (slide || drop.raf) { drop.tl = 1; wakeDrop(); } else { drop.x = drop.tx; paintDrop(); }
+  }
+  function paintDrop() {
+    const el = $(".rail-lens"), d = drop, k = 1 + .2 * d.lift, stretch = 1 + Math.min(.12, Math.abs(d.v) / 9000);   // it stretches a little with speed
+    const wide = 18 * d.lift;   // wider than one button while lifted
+    el.style.width = d.w + wide + "px"; el.style.setProperty("--lift", d.lift.toFixed(3));
+    el.style.transform = `translateX(${d.x - wide / 2}px) scale(${k * stretch}, ${k / stretch})`;
+    el.firstElementChild.style.transform = `translateX(${wide / 2 - d.x}px)`;
+    const mid = d.x + d.w / 2, half = (d.w + wide) * k * stretch / 2;
+    for (const b of navBtns()) {
+      const l = mid - half - b.offsetLeft, r = mid + half - b.offsetLeft, off = !d.on || r <= 0 || l >= b.offsetWidth;
+      b.style.webkitMaskImage = b.style.maskImage = off ? "" : `linear-gradient(90deg, #000 ${l}px, transparent ${l}px, transparent ${r}px, #000 ${r}px)`;
+    }
+  }
+  function wakeDrop() { if (!drop.raf) { drop.t = performance.now(); drop.raf = requestAnimationFrame(stepDrop); } }
+  function stepDrop(now) {
+    const d = drop; let left = Math.min(.05, (now - d.t) / 1000); d.t = now;
+    for (; left > 0; left -= .008) { const h = Math.min(.008, left); d.v += ((d.tx - d.x) * (d.held ? 900 : 300) - d.v * (d.held ? 54 : 25)) * h; d.x += d.v * h; d.lift += (d.tl - d.lift) * Math.min(1, h * 15); }
+    if (!d.held && Math.abs(d.tx - d.x) < 5) d.tl = 0;
+    const done = !d.held && Math.abs(d.tx - d.x) < .3 && Math.abs(d.v) < 4 && d.lift < .01;
+    if (done) { d.x = d.tx; d.v = 0; d.lift = 0; }
+    paintDrop(); d.raf = done ? 0 : requestAnimationFrame(stepDrop);
+  }
+  { let id = null, x0 = 0, moved = false, quiet = 0;
+    const under = x => navBtns().reduce((a, b) => Math.abs(b.offsetLeft + b.offsetWidth / 2 - x) < Math.abs(a.offsetLeft + a.offsetWidth / 2 - x) ? b : a);
+    const at = e => e.clientX - rail.getBoundingClientRect().left;
+    rail.addEventListener("pointerdown", e => { if (!phone.matches || !drop.on || calm.matches || id !== null || e.button) return; id = e.pointerId; x0 = e.clientX; moved = false; });
+    addEventListener("pointermove", e => {
+      if (e.pointerId !== id) return;
+      if (!moved) { if (Math.abs(e.clientX - x0) < 8) return; moved = true; drop.held = true; drop.tl = 1; }
+      drop.tx = Math.max(4, Math.min(at(e) - drop.w / 2, rail.clientWidth - drop.w - 4)); wakeDrop();
+    });
+    const up = ok => e => {
+      if (e.pointerId !== id) return; id = null; if (!moved) return;
+      drop.held = false; quiet = Date.now() + 350;
+      const b = ok ? under(drop.tx + drop.w / 2) : drop.btn;
+      if (b && b !== drop.btn) b.click(); else if (drop.btn) { drop.tx = drop.btn.offsetLeft; wakeDrop(); }
+    };
+    addEventListener("pointerup", up(true)); addEventListener("pointercancel", up(false));
+    rail.addEventListener("click", e => { if (e.isTrusted && Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);   // the drag already chose
+  }
+
   // The bar bends what passes under its edges, like a lens. Only Chrome-type browsers can do this to a live page;
-  // Safari and Firefox would drop the whole effect, so they keep the plain clear glass.
+  // Safari and Firefox would drop the whole effect, so they get the bent posters painted along the rim instead (paintRim).
   const canLens = !!(navigator.userAgentData && navigator.userAgentData.brands.some(b => b.brand === "Chromium"));
   let lensT = 0, lensKey = "";
   function lens() {
     if (!canLens || !phone.matches) { rail.classList.remove("lens"); return; }
     const w = rail.offsetWidth, h = rail.offsetHeight, key = w + "x" + h; if (!w || key === lensKey) return; lensKey = key;
     const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-    const g = cv.getContext("2d"), im = g.createImageData(w, h), R = Math.min(28, h / 2), edge = 20;
+    const g = cv.getContext("2d"), im = g.createImageData(w, h), R = Math.min(28, h / 2), edge = Math.min(20, h * .32);
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
       const cx = Math.max(R, Math.min(x + .5, w - R)), cy = Math.max(R, Math.min(y + .5, h - R)), dx = x + .5 - cx, dy = y + .5 - cy, d = Math.hypot(dx, dy);
       const k = Math.max(0, 1 - (R - d) / edge), f = d ? k * k / d : 0;   // strongest at the rim, nothing in the middle
@@ -1732,6 +1807,36 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const m = $("#lens-map"); m.setAttribute("width", w); m.setAttribute("height", h); m.setAttribute("href", cv.toDataURL());
     rail.classList.add("lens");
   }
+  // The same bend for Safari and Firefox: the posters under the bar are drawn again along its rim, each line taken from deeper inside
+  const solid = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more)"), under0 = document.createElement("canvas");
+  let rimRaf = 0;
+  const wakeRim = () => { if (!canLens && !rimRaf && phone.matches) rimRaf = requestAnimationFrame(paintRim); };
+  function paintRim() {
+    rimRaf = 0;
+    const cv = $(".rail-rim"), w = rail.offsetWidth, h = rail.offsetHeight, o = cv.getContext("2d");
+    if (cv.width !== w || cv.height !== h) { cv.width = under0.width = w; cv.height = under0.height = h; } else o.clearRect(0, 0, w, h);
+    if (solid.matches || document.documentElement.classList.contains("locked")) return;
+    const q = rail.getBoundingClientRect(), found = new Set();
+    for (const y of [q.top + 1, q.top + h / 2, q.bottom - 1]) for (let x = q.left + 2; x < q.right; x += 42)
+      for (const n of document.elementsFromPoint(x, Math.min(y, innerHeight - 1))) if (n.classList.contains("poster") || n.classList.contains("hero")) { found.add(n); break; }
+    if (!found.size) return;
+    const u = under0.getContext("2d"); u.clearRect(0, 0, w, h);
+    for (const n of found) {
+      const im = n.querySelector("img"); if (!im || !im.complete || !im.naturalWidth) continue;
+      const b = im.getBoundingClientRect(), k = Math.max(b.width / im.naturalWidth, b.height / im.naturalHeight), sw = b.width / k, sh = b.height / k;   // cropped like the poster itself
+      u.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, b.left - q.left, b.top - q.top, b.width, b.height);
+    }
+    const E = Math.round(Math.min(20, h * .32)), A = Math.min(33, h * .5);
+    for (let i = 0; i < E; i++) {
+      const k = 1 - i / E, d = Math.round(i + A * k * k); o.globalAlpha = Math.min(1, k * 1.8);
+      o.drawImage(under0, 0, d, w, 1, 0, i, w, 1); o.drawImage(under0, 0, h - 1 - d, w, 1, 0, h - 1 - i, w, 1);
+      o.drawImage(under0, d, 0, 1, h, i, 0, 1, h); o.drawImage(under0, w - 1 - d, 0, 1, h, w - 1 - i, 0, 1, h);
+    }
+    o.globalAlpha = 1;
+  }
+  document.addEventListener("scroll", wakeRim, { passive: true, capture: true });
+  document.addEventListener("load", e => { if (e.target.tagName === "IMG") wakeRim(); }, true);
+
   // Phone: the menu bar drops its labels while scrolling down and gets them back on the way up
   let lastY = 0;
   addEventListener("scroll", () => {
@@ -2573,12 +2678,11 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   });
 
   const topBar = document.querySelector(".top");
-  const rail = document.querySelector(".rail");
   const setTopH = () => {
     document.documentElement.style.setProperty("--top-bar-h", topBar.offsetHeight + "px");
     // on phones the menu floats at the bottom: its height plus the gap under it (measured with its labels showing)
     if (!document.body.classList.contains("nav-small")) document.documentElement.style.setProperty("--nav-h", (phone.matches ? rail.offsetHeight + (parseFloat(getComputedStyle(rail).bottom) || 0) : 0) + "px");
-    movePill(); clearTimeout(lensT); lensT = setTimeout(lens, 90);   // after the bar settles into its new size
+    movePill(); clearTimeout(lensT); lensT = setTimeout(lens, 90); wakeRim();   // after the bar settles into its new size
   };
   // border-box: iPhone fills in the home-bar padding (safe area) after load, which changes the bar's height but not its content
   if ("ResizeObserver" in window) { const ro = new ResizeObserver(setTopH); ro.observe(topBar, { box: "border-box" }); ro.observe(rail, { box: "border-box" }); } setTopH();
