@@ -611,11 +611,142 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
 .dr-who svg { width: 22px; height: 22px; flex: none; }
 .dr-who bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer-bg { transition: none; } }
+/* ---------- Liquid glass (2026-12-29) ----------
+   For floating controls only: menu bar, top bar, menus, messages, the AI box and the phone title sheet.
+   Never on every poster in a row: many blurs at once make scrolling slow on weaker phones.
+   Without blur support, or with "reduce transparency" / "more contrast" on, the same parts turn solid. */
+:root {
+  --glass-bg: rgba(38, 31, 24, .58); --glass-bg-2: rgba(30, 25, 20, .84);
+  --glass-fx: blur(20px) saturate(1.7) brightness(.72);
+  --glass-line: rgba(255, 240, 220, .16);
+  --glass-rim: inset 0 1px 0 rgba(255,246,232,.26), inset 0 -1px 0 rgba(255,246,232,.07), 0 10px 30px rgba(0,0,0,.42);
+  --spring: cubic-bezier(.3, 1.45, .5, 1);
+}
+.rail-pill { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 14px; opacity: 0; pointer-events: none;
+  background: linear-gradient(rgba(255,240,220,.17), rgba(255,240,220,.08)); box-shadow: inset 0 1px 0 rgba(255,246,232,.22);
+  transition: transform .42s var(--spring), width .3s ease, opacity .2s; }
+.rail .nav-btn { position: relative; }
+.rail .nav-btn[aria-current="page"], .rail .nav-btn[aria-current="page"]:hover { background: none; }
+
+/* top bar: the page fades and blurs away under it */
+body::before { display: none; }
+.top, html .top { background: none; }
+.top::before, .top::after { content: ""; position: absolute; inset-inline: 0; top: calc(-1 * env(safe-area-inset-top, 0px)); z-index: -1; pointer-events: none; }
+.top::before { bottom: -6px; background: linear-gradient(rgba(16,13,10,.94) 25%, rgba(16,13,10,.72) 75%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); -webkit-mask: linear-gradient(#000 78%, transparent); mask: linear-gradient(#000 78%, transparent); }
+.top::after { bottom: -22px; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  -webkit-mask: linear-gradient(transparent 60%, #000 78%, transparent); mask: linear-gradient(transparent 60%, #000 78%, transparent); }
+.top::before, .top::after { transition: opacity .2s; }
+body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; }   /* at the very top nothing is under the bar yet */
+.search input, .acct { background: rgba(255,240,220,.09); border-color: var(--glass-line); box-shadow: inset 0 1px 0 rgba(255,246,232,.14); }
+.suggest, .share-menu, .ctx-menu { background: var(--glass-bg-2); border-color: var(--glass-line); box-shadow: var(--glass-rim);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+
+/* banner: the amber button stays the main one, the rest is glass over the picture */
+.hero .chip, .hero .btn:not(.primary) { background: rgba(38,31,24,.42); border-color: rgba(255,240,220,.24);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); box-shadow: inset 0 1px 0 rgba(255,246,232,.26); }
+.hero .btn.on { border-color: var(--ok); }
+
+/* Discover: a drop of glass that fills with amber (no blur: there are 50 of them) */
+.lk-mark { width: 32px; height: 32px; border: 1px solid rgba(255,255,255,.55);
+  background: radial-gradient(circle at 32% 24%, rgba(255,255,255,.55), rgba(255,255,255,.12) 38%, rgba(16,13,10,.5) 78%);
+  box-shadow: inset 0 -2px 5px rgba(255,255,255,.2), 0 3px 8px rgba(0,0,0,.45); }
+.lk.on .lk-mark { background: radial-gradient(circle at 32% 22%, #fff3d9, var(--accent) 42%, #ef9a20); border-color: #ffd796; }
+.lk.pop .lk-mark { animation: drop .5s var(--spring); }
+.lk.pop .poster::after { content: ""; position: absolute; inset-inline-end: 7px; bottom: 7px; width: 32px; height: 32px; border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--accent); animation: ripple .55s ease-out forwards; }
+@keyframes drop { 0% { transform: scale(.55, .7); } 55% { transform: scale(1.22, 1.08); } 100% { transform: none; } }
+@keyframes ripple { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(5); } }
+.lk-bar { background: var(--glass-bg); border-color: var(--glass-line); border-radius: 32px; box-shadow: var(--glass-rim); width: fit-content; max-width: 100%; justify-self: center;
+  -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); }
+.lk-bar .btn:not(.primary) { background: rgba(255,240,220,.1); border-color: transparent; }
+.lk-bar .btn:disabled { background: transparent; border-color: transparent; color: var(--fg); }
+.card.mat { animation: mat .75s cubic-bezier(.2,.8,.3,1) both; animation-delay: calc(var(--i) * 70ms); }
+@keyframes mat { from { opacity: 0; filter: blur(18px); transform: scale(.86) translateY(10px); } to { opacity: 1; filter: blur(0); transform: none; } }
+
+/* short messages, with Undo */
+.toast { background: var(--glass-bg-2); color: var(--fg); border: 1px solid var(--glass-line); box-shadow: var(--glass-rim); border-radius: 24px; min-height: 44px; padding: 4px 18px;
+  display: flex; align-items: center; gap: 6px; width: max-content; max-width: calc(100vw - 32px);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); animation: toast-in .4s var(--spring); }
+.toast button { border: 0; background: none; color: var(--accent); font-weight: 800; min-height: 44px; padding: 0 10px; margin-inline-end: -10px; cursor: pointer; flex: none; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px) scale(.92); } }
+
+/* press and hold a poster (right click on a computer) */
+.card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.card img { -webkit-user-drag: none; }
+.ctx { position: fixed; inset: 0; z-index: 48; background: rgba(8,6,4,.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: fade .18s ease; }
+.ctx > .poster { position: fixed; max-width: none; box-shadow: 0 18px 44px rgba(0,0,0,.6), 0 0 0 1px var(--glass-line); animation: lift .34s var(--spring) both; }
+.ctx-menu { position: fixed; width: 232px; padding: 6px; border-radius: 20px; border: 1px solid var(--glass-line); display: grid; animation: ctx-in .3s var(--spring); }
+.ctx-menu b { padding: 8px 12px 6px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctx-menu button { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: none; font-weight: 600; text-align: start; cursor: pointer; }
+.ctx-menu button:hover, .ctx-menu button:focus-visible { background: rgba(255,240,220,.1); }
+.ctx-menu svg { width: 19px; height: 19px; flex: none; }
+.ctx-menu .is-on svg { color: var(--ok); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes lift { to { transform: scale(1.05); } }
+@keyframes ctx-in { from { opacity: 0; transform: scale(.88); } }
+
+/* Ask AI: the box floats and the chat passes under it; the answers themselves stay solid */
+.ai-mode .composer { position: absolute; inset-inline: 0; bottom: 0; background: none; pointer-events: none; padding-block: 0 calc(16px + env(safe-area-inset-bottom, 0px)); }
+.composer form { pointer-events: auto; align-items: flex-end; gap: 6px; padding: 6px; border-radius: 30px; background: var(--glass-bg); border: 1px solid var(--glass-line); box-shadow: var(--glass-rim);
+  -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); }
+.composer form:focus-within { border-color: var(--accent); }
+.composer textarea { background: none; border: 0; min-height: 46px; padding: 12px 14px; }
+.composer textarea::placeholder { color: #cbbfae; }
+.composer .btn { height: 46px; border-radius: 23px; }
+.composer .btn:not(.primary) { background: rgba(255,240,220,.1); border-color: transparent; }
+.ai-scroll { padding-bottom: calc(var(--comp-h, 60px) + 40px + env(safe-area-inset-bottom, 0px)); }
+
+.sheet-dim { display: none; }
+@media (max-width: 720px) {
+  html { background: var(--bg); }
+  .rail { left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    padding: 5px; border: 1px solid var(--glass-line); border-radius: 28px; background: var(--glass-bg); box-shadow: var(--glass-rim);
+    -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx); }
+  .rail::after { content: none; }
+  .rail-pill { top: 5px; bottom: 5px; height: auto; border-radius: 23px; }
+  .rail .nav-btn { padding: 7px 1px 6px; color: #d9cebf; gap: 0; border-radius: 23px; }
+  .rail .nav-btn:hover { background: none; }
+  .rail .nav-btn span { max-height: 28px; padding-top: 4px; overflow: hidden; transition: max-height .28s ease, padding .28s ease, opacity .2s; }
+  .nav-small .rail .nav-btn span { max-height: 0; padding-top: 0; opacity: 0; }
+  main { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(var(--nav-h, 80px) + 14px); }
+  html.locked .toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  body.ai-mode main { bottom: 0; padding-bottom: 0; }
+  .ai-mode .composer { bottom: calc(var(--nav-h, 80px) + 10px); padding-bottom: 0; }
+  .composer.pad { padding-inline: 12px; }
+  .ai-scroll { padding-bottom: calc(var(--nav-h, 80px) + var(--comp-h, 60px) + 36px); }
+
+  /* title and person pages: a sheet that slides up over the page and is pulled down to close */
+  .detail { top: calc(env(safe-area-inset-top, 0px) + 26px); border-radius: 28px 28px 0 0; background: rgba(16,13,10,.86); overscroll-behavior: none;
+    -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5); box-shadow: inset 0 1px 0 rgba(255,246,232,.3), 0 -12px 40px rgba(0,0,0,.5);
+    animation: sheet-up .42s cubic-bezier(.2,.9,.25,1); }
+  .detail::before { content: ""; position: sticky; top: 8px; display: block; width: 40px; height: 5px; margin: 8px auto -13px; border-radius: 3px; background: rgba(255,246,232,.6); z-index: 3; }
+  .detail-bg { border-radius: 28px 28px 0 0; }
+  .detail-bg::after { background: linear-gradient(to bottom, rgba(16,13,10,.2), rgba(16,13,10,.96) 92%); }
+  .detail-inner { padding-top: 26px; }
+  .detail .back { background: rgba(38,31,24,.5); border-color: var(--glass-line); box-shadow: inset 0 1px 0 rgba(255,246,232,.24); margin-bottom: 20px; }
+  .sheet-dim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(6,5,3,.55); opacity: 0; pointer-events: none; transition: opacity .3s; }
+  html.locked .sheet-dim { opacity: 1; pointer-events: auto; }
+}
+@keyframes sheet-up { from { transform: translateY(100%); } }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-bg: #231d17; --glass-bg-2: #231d17; } .top::before { background: var(--bg); } .detail { background: var(--bg); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --glass-bg: #231d17; --glass-bg-2: #231d17; --glass-line: #6b5c4b; }
+  .rail, .top::before, .top::after, .suggest, .share-menu, .ctx, .ctx-menu, .toast, .lk-bar, .composer form, .detail, .hero .chip, .hero .btn:not(.primary) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .top::before { background: var(--bg); -webkit-mask: none; mask: none; } .detail { background: var(--bg); } .ctx { background: rgba(8,6,4,.88); }
+  .hero .chip, .hero .btn:not(.primary) { background: #231d17; }
+}
+@media (prefers-reduced-motion: reduce) { .card.mat, .lk.pop .lk-mark, .toast, .ctx, .ctx > .poster, .ctx-menu, .detail { animation: none; } .lk.pop .poster::after { content: none; } }
 </style>
 </head>
 <body>
 
 <nav class="rail" aria-label="Main">
+  <span class="rail-pill" aria-hidden="true"></span>
   <div class="brand" aria-hidden="true"><img src="icons/icon.svg?v=3" alt=""></div>
   <button class="nav-btn" data-view="home" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span data-t="home"></span></button>
   <button class="nav-btn" data-view="movie" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span data-t="movies"></span></button>
@@ -658,8 +789,9 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   <main id="main"><div class="loading">Loading…</div></main>
 </div>
 
+<div class="sheet-dim" id="sheet-dim"></div>
 <section class="detail" id="detail" hidden aria-modal="true" role="dialog"></section>
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
 <div class="modal" id="auth" hidden role="dialog" aria-modal="true" aria-labelledby="auth-title">
   <form class="sheet" id="auth-form" novalidate>
     <h2 id="auth-title"></h2>
@@ -713,7 +845,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
       aiPh: "What should we watch?", aiSend: "Ask", aiThinking: "Searching the catalog…", aiNew: "New chat", aiNewShort: "New",
       aiSignIn: "Sign in to use the AI helper. It’s free.", aiLimit: "You’ve reached today’s limit. Try again tomorrow.",
       aiNotReady: "The AI helper isn’t switched on yet.", aiErr: "That didn’t work. Try again in a moment.", aiNone: "No titles to show for this one.",
-      toastAdd: "Added to my list", toastRem: "Removed from my list", toastW: "Marked as watched", toastUW: "Marked as not watched",
+      undo: "Undo", toastAdd: "Added to my list", toastRem: "Removed from my list", toastW: "Marked as watched", toastUW: "Marked as not watched",
       wiki: "Wikipedia", footer: "Data: Wikidata, IMDb, TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
       word: 'Ma <span>Roim</span>', titles: "titles", ongoing: "present",
       signIn: "Sign in", signUp: "Create account", signOut: "Sign out", email: "Email", password: "Password", cancel: "Cancel",
@@ -764,7 +896,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
       aiPh: "מה בא לכם לראות?", aiSend: "שאל", aiThinking: "מחפש בקטלוג…", aiNew: "שיחה חדשה", aiNewShort: "חדש",
       aiSignIn: "התחברו כדי להשתמש בעוזר ה-AI. זה בחינם.", aiLimit: "הגעתם למגבלה היומית. נסו שוב מחר.",
       aiNotReady: "עוזר ה-AI עוד לא הופעל.", aiErr: "זה לא עבד. נסו שוב בעוד רגע.", aiNone: "אין כותרים להציג הפעם.",
-      toastAdd: "נוסף לרשימה", toastRem: "הוסר מהרשימה", toastW: "סומן כנצפה", toastUW: "הסימון בוטל",
+      undo: "ביטול", toastAdd: "נוסף לרשימה", toastRem: "הוסר מהרשימה", toastW: "סומן כנצפה", toastUW: "הסימון בוטל",
       wiki: "ויקיפדיה", footer: "נתונים: Wikidata, ‏IMDb, ‏TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
       word: 'מה <span>רואים</span>', titles: "כותרים", ongoing: "היום",
       signIn: "התחברות", signUp: "יצירת חשבון", signOut: "התנתקות", email: "אימייל", password: "סיסמה", cancel: "ביטול",
@@ -1155,6 +1287,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
     if (toAi) try { setTopH(); } catch (e) { /* before startup finished: measured right after */ }   // the chat box sits on the bottom bar: measure it now
     clearInterval(heroTimer);
     document.querySelectorAll(".nav-btn, .dr-item[data-view]").forEach(b => b.setAttribute("aria-current", b.dataset.view === view && !q ? "page" : "false"));
+    movePill();
     if (view !== "browse" && !PAGES[view]) viewKey = view;
     if (q) {
       main.innerHTML = `<div class="view-head pad"><h1>“${esc(q)}”</h1><p>${t("searching")}</p></div>`; remoteSearch(q);
@@ -1171,7 +1304,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
       if (browseSort === "genre") { if (!browse.rows) loadGenreRows(); }
       else { updateFoot(); watchFoot(); if (!browse.ids.length && !browse.done) loadMore(); }
     } else if (view === "discover") {
-      main.innerHTML = discView();
+      main.innerHTML = discView(); disc.fresh = Infinity;   // the entrance plays once
     } else if (view === "about") {
       main.innerHTML = aboutView();
     } else if (view === "list") {
@@ -1343,7 +1476,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
     if (!it.f) fillDetails(id);
     if (it.wa === undefined || !PROV) loadWatch(id); else loadReports(id);
     // Focus moves to "Back" for keyboard and screen-reader users, without the ring when the page was opened by a tap or click
-    d.querySelector("[data-close]").focus({ focusVisible: usedKeys });
+    d.querySelector("[data-close]").focus({ focusVisible: usedKeys, preventScroll: true });
   }
   const posterDone = e => { const t = e.target; if (t.tagName === "IMG") { const p = t.closest(".poster"); if (p) p.classList.add("ok"); } };
   document.addEventListener("load", posterDone, true); document.addEventListener("error", posterDone, true);
@@ -1352,7 +1485,14 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   document.addEventListener("pointerdown", () => { usedKeys = false; }, true);
   // while a title or person page is open, the page behind it doesn't scroll (one scroll area, not two)
   function lockPage(on) { document.documentElement.classList.toggle("locked", on); }
-  function closeDetail() { hist = []; const d = $("#detail"); d.hidden = true; d.innerHTML = ""; lockPage(false); render(); }
+  function closeDetail() {
+    hist = []; const d = $("#detail");
+    if (!d.hidden) slideAway(d);
+    d.hidden = true; d.innerHTML = ""; d.style.transform = ""; lockPage(false);
+    const at = [...document.querySelectorAll("#main .row")].map(x => x.scrollLeft);   // the page shows behind the sheet: keep its rows where they were
+    render();
+    document.querySelectorAll("#main .row").forEach((x, i) => { if (at[i]) x.scrollLeft = at[i]; });
+  }
   function goBack() { hist.pop(); if (hist.length) reopen(); else closeDetail(); }
 
   // Cast: home-page titles carry it in the catalog; others are fetched once and cached.
@@ -1440,12 +1580,42 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
       d.innerHTML = shell(`<div class="person-head">${face(p.photo, "h632")}<div>
           <h1>${esc(pname(p))}</h1>${palt(p) ? `<div class="alt-title" style="margin-top:4px">${esc(palt(p))}</div>` : ""}<div class="meta" style="margin-top:6px">${esc(facts)}</div></div></div>`,
         rows);
-      d.querySelector("[data-close]").focus({ focusVisible: usedKeys });
+      d.querySelector("[data-close]").focus({ focusVisible: usedKeys, preventScroll: true });
     } catch (e) { d.innerHTML = shell("", `<div class="empty"><strong>${t("genericErr")}</strong></div>`); }
   }
 
   let toastT;
-  function toast(msg) { const el = $("#toast"); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 1800); }
+  function toast(msg, undo) {
+    const el = $("#toast"); el.hidden = true; el.textContent = msg;
+    if (undo) { const b = document.createElement("button"); b.type = "button"; b.textContent = t("undo"); b.onclick = () => { el.hidden = true; undo(); }; el.append(b); }
+    void el.offsetWidth;   // plays the entrance again when a new message replaces an old one
+    el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, undo ? 4500 : 1800);
+  }
+  // My list / watched / liked, from any button or menu, each with Undo
+  const MARKS = { list: { set: () => list, table: "watchlist", on: "toastAdd", off: "toastRem" }, watch: { set: () => watched, table: "watched", on: "toastW", off: "toastUW" },
+    thumb: { set: () => likes, table: "likes", on: "toastLike", off: "toastUnlike" } };
+  function toggleMark(kind, id) {
+    const m = MARKS[kind], set = m.set(), before = [...set], on = !set.has(id), uid = user && user.id;
+    on ? set.add(id) : set.delete(id);
+    saveMark(m.table, id, on); showMarks(id);
+    toast(t(on ? m.on : m.off), () => {
+      if ((user && user.id) !== uid || set !== m.set()) return;   // signed in or out meanwhile
+      if (on) set.delete(id);
+      else { const now = [...set].filter(x => !before.includes(x)); set.clear(); [...before, ...now].forEach(x => set.add(x)); }   // back in its old place
+      saveMark(m.table, id, !on); showMarks(id);
+    });
+  }
+  function showMarks(id) {   // update what's on screen without rebuilding the page, so rows don't jump
+    document.querySelectorAll(`.card[data-id="${id}"] .poster`).forEach(p => {
+      const m = p.querySelector(".mark");
+      if (watched.has(id) && !m) p.insertAdjacentHTML("beforeend", `<span class="mark" title="${t("watched")}">${icon.check}</span>`);
+      else if (!watched.has(id) && m) m.remove();
+    });
+    const top = hist[hist.length - 1];
+    if (!$("#detail").hidden) { if (top && top.k === "t" && top.id === id) { const d = $("#detail"), y = d.scrollTop; reopen(); d.scrollTop = y; } }
+    else if (searchQ) return;
+    else if (view === "home") swapHero(); else if (view === "list") render();
+  }
 
   function setLang(l, picked) {
     lang = l; if (picked) store.set("langPick", l);
@@ -1483,19 +1653,9 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
     else if (el.dataset.close !== undefined) goBack();
     else if (el.dataset.person) openPerson(el.dataset.person);
     else if (el.dataset.list) {
-      const id = el.dataset.list; list.has(id) ? list.delete(id) : list.add(id);
-      saveMark("watchlist", id, list.has(id));
-      toast(list.has(id) ? t("toastAdd") : t("toastRem"));
-      if (!$("#detail").hidden) reopen(); else if (view === "home") swapHero(); else render();
-    } else if (el.dataset.thumb) {
-      const id = el.dataset.thumb; likes.has(id) ? likes.delete(id) : likes.add(id);
-      saveMark("likes", id, likes.has(id));
-      toast(likes.has(id) ? t("toastLike") : t("toastUnlike")); reopen();
-    } else if (el.dataset.watch) {
-      const id = el.dataset.watch; watched.has(id) ? watched.delete(id) : watched.add(id);
-      saveMark("watched", id, watched.has(id));
-      toast(watched.has(id) ? t("toastW") : t("toastUW")); reopen();
-    }
+      toggleMark("list", el.dataset.list);
+    } else if (el.dataset.thumb) toggleMark("thumb", el.dataset.thumb);
+    else if (el.dataset.watch) toggleMark("watch", el.dataset.watch);
   });
   document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (!$("#auth").hidden) $("#auth").hidden = true; else if (!$("#detail").hidden) closeDetail(); });
   document.addEventListener("change", e => {
@@ -1529,6 +1689,117 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   $("#drawer-bg").onclick = closeDrawer;
   $("#drawer").addEventListener("click", e => { if (e.target.closest("[data-view], [data-auth]")) closeDrawer(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("drawer-open")) { e.stopImmediatePropagation(); closeDrawer(); } }, true);
+  // ---------- Liquid glass: moving parts ----------
+  const phone = matchMedia("(max-width: 720px)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  // The highlight that slides between the menu buttons
+  function movePill() {
+    const pill = $(".rail-pill"), b = $('.nav-btn[aria-current="page"]');
+    if (!b || !b.offsetWidth) { pill.style.opacity = 0; return; }
+    const x = b.offsetLeft, y = phone.matches ? 0 : b.offsetTop;
+    if (pill.style.opacity !== "1") { pill.style.transition = "none"; requestAnimationFrame(() => requestAnimationFrame(() => pill.style.transition = "")); }   // appears in place, slides only between buttons
+    pill.style.width = b.offsetWidth + "px"; pill.style.height = phone.matches ? "" : b.offsetHeight + "px";
+    pill.style.transform = `translate(${x}px, ${y}px)`; pill.style.opacity = 1;
+  }
+  // Phone: the menu bar drops its labels while scrolling down and gets them back on the way up
+  let lastY = 0;
+  addEventListener("scroll", () => {
+    const y = Math.max(0, scrollY), c = document.body.classList;
+    c.toggle("scrolled", y > 4);
+    if (y < 60 || c.contains("ai-mode")) c.remove("nav-small");
+    else if (Math.abs(y - lastY) > 8) c.toggle("nav-small", y > lastY);
+    else return;
+    lastY = y;
+  }, { passive: true });
+
+  // Phone: the title sheet slides down when closed (a still copy does the moving, the real one is already gone)
+  function slideAway(d) {
+    if (!phone.matches || calm.matches) return;
+    const g = d.cloneNode(true), at = d.scrollTop, from = d.style.transform || "none";
+    g.querySelectorAll("iframe").forEach(x => x.remove());
+    [g, ...g.querySelectorAll("[id]")].forEach(x => x.removeAttribute("id"));
+    g.inert = true; g.setAttribute("aria-hidden", "true"); g.style.animation = "none"; g.style.pointerEvents = "none";
+    document.body.append(g); g.scrollTop = at;
+    g.animate([{ transform: from }, { transform: "translateY(100%)" }], { duration: 260, easing: "cubic-bezier(.4,0,.9,.6)", fill: "forwards" });
+    setTimeout(() => g.remove(), 270);
+  }
+  $("#sheet-dim").onclick = () => closeDetail();
+  { // pull the sheet down from its top to close it
+    const d = $("#detail"); let y0 = null, x0 = 0, t0 = 0, dy = 0, drag = false;
+    const end = ok => { if (y0 == null) return; const go = ok && drag && (dy > 130 || (dy > 40 && dy / (Date.now() - t0) > .55)); y0 = null;
+      if (!drag) return; drag = false;
+      if (go) closeDetail(); else { d.style.transition = "transform .3s ease"; d.style.transform = ""; setTimeout(() => d.style.transition = "", 310); } };
+    d.addEventListener("touchstart", e => { y0 = null; if (!phone.matches || e.touches.length > 1 || d.scrollTop > 0) return; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = Date.now(); dy = 0; drag = false; }, { passive: true });
+    d.addEventListener("touchmove", e => {
+      if (y0 == null) return;
+      const p = e.touches[0]; dy = p.clientY - y0;
+      if (!drag) { if (Math.abs(dy) < 8 && Math.abs(p.clientX - x0) < 8) return; if (ctxEl || dy <= 0 || Math.abs(p.clientX - x0) > dy) { y0 = null; return; } drag = true; d.style.animation = "none"; }
+      if (e.cancelable) e.preventDefault();
+      d.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    }, { passive: false });
+    d.addEventListener("touchend", () => end(true)); d.addEventListener("touchcancel", () => end(false));
+  }
+
+  // Press and hold a poster (or right-click it): quick actions without opening the title
+  let ctxEl = null, ctxFrom = null, holdT = 0, holdAt = null, eatClick = 0;
+  function closeCtx(refocus) { if (!ctxEl) return; ctxEl.remove(); ctxEl = null; if (refocus && ctxFrom && ctxFrom.isConnected) ctxFrom.focus({ preventScroll: true, focusVisible: usedKeys }); ctxFrom = null; }
+  function openCtx(cardEl) {
+    const id = cardEl.dataset.id, it = C.items[id]; if (!it) return;
+    closeCtx(); ctxFrom = cardEl;
+    const like = likes.has(id), item = (act, ic, text, on) => `<button type="button" role="menuitem" data-ctx="${act}" class="${on ? "is-on" : ""}">${ic}<span>${esc(text)}</span></button>`;
+    ctxEl = document.createElement("div"); ctxEl.className = "ctx";
+    ctxEl.innerHTML = `<div class="ctx-menu" role="menu" aria-label="${esc(title(it))}"><b>${esc(title(it))}</b>
+      ${item("list", list.has(id) ? icon.check : icon.plus, list.has(id) ? t("added") : t("add"), list.has(id))}
+      ${item("watch", icon.check, watched.has(id) ? t("watched") : t("markWatched"), watched.has(id))}
+      ${fbOn ? item("thumb", icon.like, like ? t("liked") : t("like"), like) : ""}
+      ${item("share", icon.share, t("share"))}${item("open", icon.info, t("details"))}</div>`;
+    const po = cardEl.querySelector(".poster"), q = po.getBoundingClientRect(), pic = po.cloneNode(true), menu = ctxEl.firstElementChild;
+    ctxEl.prepend(pic); document.body.append(ctxEl);
+    const W = innerWidth, H = innerHeight, mw = menu.offsetWidth, mh = menu.offsetHeight, gap = 16;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+    let px = clamp(q.left, 12, W - q.width - 12), py = clamp(q.top, 20, Math.max(20, H - q.height - 20)), mx, my;
+    if (H >= q.height + mh + gap + 40) {   // menu under the poster; the poster moves up if there's no room
+      py = clamp(q.top, 20, H - q.height - mh - gap - 20); my = py + q.height + gap;
+      mx = document.documentElement.dir === "rtl" ? px + q.width - mw : px;
+    } else { my = clamp(py, 12, H - mh - 12); mx = px > W / 2 ? px - mw - gap : px + q.width + gap; }   // low screens: beside it
+    mx = clamp(mx, 12, W - mw - 12);
+    Object.assign(pic.style, { left: px + "px", top: py + "px", width: q.width + "px", height: q.height + "px" });
+    Object.assign(menu.style, { left: mx + "px", top: my + "px" });
+    menu.querySelector("button").focus({ preventScroll: true, focusVisible: usedKeys });
+    if (navigator.vibrate && holdAt) try { navigator.vibrate(12); } catch (e) { /* not allowed */ }
+    ctxEl.addEventListener("click", async e => {
+      e.stopPropagation();
+      const b = e.target.closest("[data-ctx]"); if (!b) { if (!e.target.closest(".ctx-menu")) closeCtx(true); return; }
+      const act = b.dataset.ctx; closeCtx(act !== "open");
+      if (act === "open") openDetail(id);
+      else if (act === "share") {
+        if (navigator.share && matchMedia("(pointer: coarse)").matches) { try { await navigator.share({ title: title(it), text: shareMsg(id), url: shareUrl(id) }); } catch (err) { /* closed */ } } else copyLink(id);
+      } else if (act === "thumb" && !(user && likesOn)) { if (!user) openAuth("in"); }
+      else toggleMark(act, id);
+    });
+  }
+  const stopHold = () => { clearTimeout(holdT); holdAt = null; };
+  document.addEventListener("pointerdown", e => {
+    stopHold(); eatClick = 0;
+    const c = e.pointerType !== "mouse" && e.target.closest && e.target.closest(".card[data-id]"); if (!c || ctxEl) return;
+    holdAt = [e.clientX, e.clientY];
+    holdT = setTimeout(() => { if (!c.isConnected) return; eatClick = 1; openCtx(c); }, 450);
+  }, true);
+  document.addEventListener("pointermove", e => { if (holdAt && Math.hypot(e.clientX - holdAt[0], e.clientY - holdAt[1]) > 10) stopHold(); }, true);
+  ["pointerup", "pointercancel", "scroll"].forEach(n => document.addEventListener(n, stopHold, true));
+  document.addEventListener("click", e => { if (eatClick) { eatClick = 0; e.stopPropagation(); e.preventDefault(); } }, true);   // letting go after a hold isn't a tap
+  document.addEventListener("contextmenu", e => {
+    if (e.target.closest(".ctx")) { e.preventDefault(); return; }
+    const c = e.target.closest(".card[data-id]"); if (!c) return;
+    e.preventDefault(); if (!ctxEl) { stopHold(); if (e.pointerType === "touch") eatClick = 1; openCtx(c); }
+  });
+  document.addEventListener("keydown", e => {
+    if (!ctxEl) return;
+    const bs = [...ctxEl.querySelectorAll("[data-ctx]")], i = bs.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.stopImmediatePropagation(); closeCtx(true); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Tab") { e.preventDefault(); bs[(i + (e.key === "ArrowUp" || e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus(); }
+  }, true);
+  addEventListener("resize", () => closeCtx());
+
   // ---------- Search: suggestions while typing, full results on Enter ----------
   let searchQ = "", qT, sgSeq = 0, sgDone = 0, sgItems = [], sgIndex = -1;
   function clearSearch() { searchQ = ""; $("#q").value = ""; hideSuggest(); }
@@ -1915,7 +2186,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
     for (const p of discCr[id] || []) disc.pn[p.id] = { name: p.name, name_he: p.name_he };
     rebuildTaste(type); saveDisc();
     const el = document.querySelector(`[data-like="${id}"]`);
-    if (el) { const on = arr.includes(id); el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); }
+    if (el) { const on = arr.includes(id); el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); el.classList.remove("pop"); if (on) { void el.offsetWidth; el.classList.add("pop"); } }
     const n = arr.length, left = Math.max(0, MIN_PICKS - n);
     const c = $("#lk-count"); if (c) c.textContent = t("dCount")(n);
     const go = $("#lk-go"); if (go) { go.disabled = !!left; go.textContent = left ? t("dMin")(left) : t("dStop"); }
@@ -1947,7 +2218,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
     if (disc.stage === "result") {
       const r = disc.result;
       return `<div class="pad"><div class="disc"><div class="disc-top"><h2>${esc(t("dTaste"))}</h2><span class="count">${t("dCount")(n)}</span></div>
-        ${r ? (r.err ? `<div class="bubble ai err ts">${esc(r.err)}</div>` : answerBubble(r.message, r.ids))   /* no "Like <title>" line: the owner doesn't want the reason shown */
+        ${r ? (r.err ? `<div class="bubble ai err ts">${esc(r.err)}</div>` : answerBubble(r.message, r.ids, null, disc.fresh))   /* no "Like <title>" line: the owner doesn't want the reason shown */
           : user ? `<div class="bubble ai a wait ts">${t("dThinking")}</div>` : ""}
         ${!user && fbOn ? `<div class="empty"><strong>${t("dSignIn")}</strong><div class="btns"><button class="btn primary" type="button" data-auth="in">${t("signIn")}</button></div></div>` : ""}
         ${r && !r.err ? `<div class="disc-actions"><button class="btn primary" type="button" data-disc-more ${disc.busy ? "disabled" : ""}>${disc.busy ? t("dMoreBusy") : t("dMore")}</button></div>` : ""}
@@ -2068,7 +2339,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
       else disc.result = res;
     } catch (e) { const f = fallback(); await ensureItems(f.ids).catch(() => {}); if (more) disc.result = { message: disc.result.message, why: disc.result.why, ids: [...already, ...f.ids] }; else disc.result = f; }
     if (disc.result && disc.result.ids) await ensureItems(disc.result.ids).catch(() => {});   // also titles not in the search index
-    disc.busy = false;
+    disc.busy = false; disc.fresh = already.length;
     if (view === "discover") render();
   }
   document.addEventListener("click", e => {
@@ -2123,12 +2394,12 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   let aiMsgs = [], aiBusy = false, aiDraft = "";
   // The AI's answer: the bright bubble from the logo, with its posters inside it
   // why (Discover): {title id: liked title id} adds a "Like <title>" line under each pick
-  function answerBubble(text, ids, why) {
+  function answerBubble(text, ids, why, freshFrom = Infinity) {   // freshFrom: picks from this place on have just arrived and form out of a blur
     const shown = (ids || []).filter(id => C.items[id]);
     const one = id => { const w = why && why[id] && C.items[why[id]];
       return w ? card(id).replace('<div class="card-sub">', `<div class="card-why">${esc(t("dLike")(title(w)))}</div><div class="card-sub">`) : card(id); };
     return `<div class="bubble ai a ts ${shown.length ? "wide" : ""}"><p>${esc(text || t("aiNone"))}</p>
-      ${shown.length ? `<div class="grid">${shown.map(one).join("")}</div>` : ""}</div>`;
+      ${shown.length ? `<div class="grid">${shown.map((id, i) => i < freshFrom ? one(id) : one(id).replace('class="card"', `class="card mat" style="--i:${i - freshFrom}"`)).join("")}</div>` : ""}</div>`;
   }
   function aiView() {
     const signedOut = fbOn && !user;
@@ -2147,7 +2418,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
         ${aiMsgs.length && !aiBusy ? `<button class="btn" type="button" id="ai-new" aria-label="${esc(t("aiNew"))}" title="${esc(t("aiNew"))}"><span class="l">${t("aiNew")}</span><span class="s">${t("aiNewShort")}</span></button>` : ""}
       </form></div>`}`;
   }
-  function autoGrow(ta) { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; }
+  function autoGrow(ta) { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px"; document.documentElement.style.setProperty("--comp-h", ta.closest("form").offsetHeight + "px"); }
   async function askAI(text) {
     text = (text || "").trim(); if (!text || aiBusy) return;
     if (!user) { openAuth("in"); return; }
@@ -2273,8 +2544,9 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .detail::-webkit-scrollbar, .m
   const rail = document.querySelector(".rail");
   const setTopH = () => {
     document.documentElement.style.setProperty("--top-bar-h", topBar.offsetHeight + "px");
-    const r = rail.getBoundingClientRect();   // on phones the menu is a bar along the bottom
-    document.documentElement.style.setProperty("--nav-h", (r.top > innerHeight / 2 ? rail.offsetHeight : 0) + "px");
+    // on phones the menu floats at the bottom: its height plus the gap under it (measured with its labels showing)
+    if (!document.body.classList.contains("nav-small")) document.documentElement.style.setProperty("--nav-h", (phone.matches ? rail.offsetHeight + (parseFloat(getComputedStyle(rail).bottom) || 0) : 0) + "px");
+    movePill();
   };
   // border-box: iPhone fills in the home-bar padding (safe area) after load, which changes the bar's height but not its content
   if ("ResizeObserver" in window) { const ro = new ResizeObserver(setTopH); ro.observe(topBar, { box: "border-box" }); ro.observe(rail, { box: "border-box" }); } setTopH();

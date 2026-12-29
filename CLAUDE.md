@@ -57,7 +57,10 @@ Title ids: `Q…` = Wikidata titles; `M…`/`S…` = Israeli movies/series added
   similar to the liked ones (TMDB co-recommendations from `site/taste/*.json`, `site/api/ask.js` LIKE_WEIGHT).
 - **My list** can be sorted by streaming service (a title shows under every service it's on; the visitor's services first)
   and filtered by Netflix / Apple TV (subscription + store) / Disney+ / HBO Max (chips under the sort).
-- **Phone layout**: no sideways page scrolling, no visible scrollbars, solid top bar, bottom bar flush to the bottom.
+- **Phone layout**: no sideways page scrolling, no visible scrollbars. Since 2026-12-29 (liquid glass) the top bar fades and
+  blurs the page under it and the bottom bar is a floating glass capsule (before: solid top bar, bar flush to the bottom).
+- **Liquid glass**: floating controls only (menu bar, top bar, menus, toast, AI box, phone title sheet), never on each poster in a
+  row; text to read stays on solid backgrounds. The CSS block "Liquid glass" in `site/index.html` has the solid fallbacks.
 - Design direction: "Marquee" palette (chosen 2026-10-31 to get away from the Stremio look): warm cinema black `#100d0a`, one amber accent `#ffb547` for actions only, white rating stars, IMDb yellow kept. Speech bubbles (from the logo) only in Discover and Ask AI. Design reviews: Claude docs "מה רואים: תוכנית עיצוב" and "מה רואים: בדיקת עיצוב 2".
 
 ## Working habits
