@@ -338,6 +338,7 @@ html[dir="rtl"] .card.more .poster svg, html[dir="rtl"] [data-close] svg, html[d
 .sort:focus-within { border-color: var(--accent); }
 .browse-ctrl { display: flex; flex-wrap: wrap; gap: 8px; }
 .svc-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.browse-head > .svc-filter { flex-basis: 100%; margin-top: 0; }
 .chip-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding-inline: 14px; border-radius: 18px; border: 1px solid var(--line);
   background: var(--surface); color: var(--fg); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .chip-btn img { width: 22px; height: 22px; border-radius: 6px; margin-inline-start: -6px; }
@@ -831,7 +832,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       dQ: "Which of these did you like?", dQSub: "Tap every title you liked. Skip the ones you haven’t seen.", dCount: n => `${n} marked`, dStop: "Show my picks", dMore: "More picks", dLike: x => `Like ${x}`, dMoreBusy: "Finding more…",
       dMin: n => `Mark ${n} more to get picks`, dTaste: "Your taste so far", dLikes: "You lean toward", dLess: "Less your thing",
       dKeep: "Edit my marks", dThinking: "Finding titles for your taste…", dSignIn: "Sign in to get your picks. Your choices are kept.",
-      dLoading: "Loading titles…", movies: "Movies", series: "Series", israeli: "Israeli", mylist: "My list", ai: "Ask AI",
+      dLoading: "Loading titles…", movies: "Movies", series: "Series", israeli: "Israeli", usShort: "US", landL: "Country", gOther: "Other", mylist: "My list", ai: "Ask AI",
       ilMovies: "Israeli movies", ilSeries: "Israeli series", showAll: "Show all", sortL: "Sort",
       whereH: "Where to watch in Israel", wStream: "Stream", wFree: "Free", wRent: "Rent", wBuy: "Buy", wNone: "Not available to stream or rent in Israel right now.",
       wMine: names => `On your ${names}`, wPick: "My services", wPickH: "My streaming services", wPickP: "Pick the services you have. Titles on them get a green check, and you can show only what’s on them.", wDone: "Done",
@@ -882,7 +883,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       dQ: "מה מאלה אהבתם?", dQSub: "לחצו על כל כותר שאהבתם. על מה שלא ראיתם פשוט דלגו.", dCount: n => `${n} סומנו`, dStop: "הראו לי המלצות", dMore: "המלצות נוספות", dLike: x => `כמו ${x}`, dMoreBusy: "מחפש עוד…",
       dMin: n => `סמנו עוד ${n} כדי לקבל המלצות`, dTaste: "הטעם שלכם עד עכשיו", dLikes: "אתם נמשכים ל", dLess: "פחות בשבילכם",
       dKeep: "עדכנו את הסימונים", dThinking: "מחפש כותרים לפי הטעם שלכם…", dSignIn: "התחברו כדי לקבל המלצות. הבחירות שלכם נשמרות.",
-      dLoading: "טוען כותרים…", movies: "סרטים", series: "סדרות", israeli: "ישראלי", mylist: "הרשימה שלי", ai: "שאל AI",
+      dLoading: "טוען כותרים…", movies: "סרטים", series: "סדרות", israeli: "ישראלי", usShort: "ארה״ב", landL: "מדינה", gOther: "אחר", mylist: "הרשימה שלי", ai: "שאל AI",
       ilMovies: "סרטים ישראליים", ilSeries: "סדרות ישראליות", showAll: "הצג הכל", sortL: "מיון",
       whereH: "איפה לצפות בישראל", wStream: "סטרימינג", wFree: "בחינם", wRent: "השכרה", wBuy: "קנייה", wNone: "לא זמין כרגע לצפייה או להשכרה בישראל.",
       wMine: names => `זמין אצלכם ב-${names}`, wPick: "השירותים שלי", wPickH: "שירותי הסטרימינג שלי", wPickP: "בחרו את השירותים שיש לכם. כותרים שזמינים בהם יקבלו וי ירוק, ואפשר להציג רק אותם.", wDone: "סיום",
@@ -1011,6 +1012,15 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   async function ensureItems(ids) {
     if (ids.some(id => !C.items[id])) await loadCards().catch(() => {});
   }
+  // Israeli titles often carry only Wikidata's own genre names: they count under the matching main genre.
+  const IL_ALIAS = { Comedy: ["comedy", "comedy film", "comedy television series", "sitcom", "satire"], Drama: ["drama", "drama film", "teen drama television"],
+    Documentary: ["documentary film"], Reality: ["Reality-TV", "reality television", "docu-reality"], Talk: ["Talk-Show"], Kids: ["children's television series"],
+    Family: ["family film"], Adventure: ["adventure film"], Animation: ["animation"], Music: ["music"], "Game-Show": ["game show"] };
+  function inGenre(it, g, f) {
+    const has = it.ga || it.g || [];
+    if (g === "_other") return !genreList({ type: it.ty, israeli: f.israeli }).some(x => x !== "_other" && inGenre(it, x, f));   // in none of the genre rows
+    return has.includes(g) || (f.israeli === true && (IL_ALIAS[g] || []).some(a => has.includes(a)));
+  }
   // In-memory version of the old database queries: filter + sort over all cards.
   function catFilter(f) {
     const gs = f.genres, mineS = f.mine ? new Set(f.mine) : null, only = f.ids ? new Set(f.ids) : null;
@@ -1019,7 +1029,8 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
       if (only && !only.has(id)) return false;
       if (f.type && it.ty !== f.type) return false;
       if (f.israeli != null && it.il !== f.israeli) return false;
-      if (gs && !gs.some(g => (it.ga || it.g || []).includes(g))) return false;
+      if (f.us && it.us === false) return false;   // hand-picked titles from other countries
+      if (gs && !gs.some(g => inGenre(it, g, f))) return false;
       if (f.minYear && !(it.y >= f.minYear)) return false;
       if (f.minVotes && !(it.v >= f.minVotes)) return false;
       if (mineS && !(it.st || []).some(p => mineS.has(p))) return false;
@@ -1074,7 +1085,7 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   const altTitle = it => { const a = clean(it.t), b = clean(it.th); return lang === "he" ? (b && b !== a ? a : "") : (b && b !== a ? b : ""); };
   const poster = it => lang === "he" ? (it.ph || it.p) : it.p;
   const overview = it => lang === "he" ? (it.oh || it.o) : (it.o || it.oh);
-  const genre = g => lang === "he" ? (C.genres_he[g] || g) : g;
+  const genre = g => g === "_other" ? t("gOther") : g === "Game-Show" ? (lang === "he" ? "שעשועונים" : "Game shows") : lang === "he" ? (C.genres_he[g] || g) : g;
   const years = it => it.ty === "tv" && it.y ? (it.ye ? (it.ye === it.y ? `${it.y}` : `${it.y}–${it.ye}`) : `${it.y}`) : `${it.y ?? ""}`;
   const compact = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n);
   const mcClass = m => m >= 61 ? "mc-hi" : m >= 40 ? "mc-mid" : "mc-lo";
@@ -1158,6 +1169,12 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     movie: ["Drama", "Comedy", "Thriller", "Action", "Crime", "Horror", "Romance", "Science Fiction", "Adventure", "Animation", "Family", "Mystery", "Fantasy", "Documentary", "History", "War", "Music", "Western"],
     tv: ["Drama", "Comedy", "Crime", "Reality", "Action & Adventure", "Sci-Fi & Fantasy", "Mystery", "Animation", "Documentary", "Family", "Kids", "War & Politics", "Soap", "Talk"],
   };
+  // Israeli lists are small: a few more genres, and the titles with no listed genre go under "Other"
+  const IL_GENRES = { movie: ["Biography", "Musical", "Sport", "_other"], tv: ["News", "Music", "Romance", "Sport", "Game-Show", "_other"] };
+  function genreList(f) {
+    const base = f.type ? GENRES[f.type] : [...new Set([...GENRES.movie, ...GENRES.tv])];
+    return f.israeli === true && f.type ? [...base, ...IL_GENRES[f.type]] : base;
+  }
   let browse = null, browseSort = "new", prevView = "home", moreTargets = [];
   const onBrowse = () => (view === "browse" || PAGES[view]) && !searchQ;
   function openBrowse(name, f, from) {
@@ -1167,7 +1184,13 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   }
   // "On my services" applies to every browse page while it's on
   let onlyMine = store.get("onlyMine", false);
-  const bf = f => onlyMine && myServices.size ? { ...f, mine: [...myServices] } : f;
+  // All / Israeli / US, inside Movies and Series (and their genre pages); kept while moving between them
+  let land = "";
+  const hasLand = f => !!f.type && f.israeli == null && !f.ids;
+  const bf = f => {
+    if (land && hasLand(f)) f = land === "il" ? { ...f, israeli: true } : { ...f, israeli: false, us: true };
+    return onlyMine && myServices.size ? { ...f, mine: [...myServices] } : f;
+  };
   function resetBrowse() {
     // a fresh object, so answers to requests made before the change are ignored
     if (browse) browse = { ...browse, ids: [], all: null, total: null, counting: false, done: false, err: false, rows: null, loading: false };
@@ -1187,14 +1210,14 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   }
   async function loadGenreRows() {
     const b = browse; if (!b || b.rows) return;
-    const list = b.f.genres ? b.f.genres : b.f.type ? GENRES[b.f.type] : [...new Set([...GENRES.movie, ...GENRES.tv])];
+    const list = b.f.genres || genreList(bf(b.f));
     b.rows = list.map(g => ({ g, ids: null }));
     render();
     try { await loadCards(); } catch (e) { b.rows.forEach(r => { r.ids = []; }); }
     for (const row of b.rows) {
       if (row.ids) continue;
       const f = bf({ ...b.f, genres: [row.g] });
-      row.ids = catSort(catFilter(b.f.person ? f : { ...f, minVotes: Math.max(f.minVotes || 0, 200) }), "new").slice(0, ROW);
+      row.ids = catSort(catFilter(b.f.person || f.israeli === true ? f : { ...f, minVotes: Math.max(f.minVotes || 0, 200) }), "new").slice(0, ROW);
     }
     if (browse === b && browseSort === "genre" && onBrowse()) render();
   }
@@ -1206,8 +1229,10 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
     const mineOn = onlyMine && myServices.size > 0;
     const tog = `<button class="mine-tog" type="button" data-only-mine aria-pressed="${mineOn}">${icon.check}${esc(t("onlyMine"))}</button>`;
     const back = prevView && !PAGES[viewKey] ? `<button class="btn back-row" type="button" data-back-browse>${icon.back}${t("back")}</button>` : "";
+    const landChips = hasLand(b.f) ? `<div class="svc-filter" role="group" aria-label="${esc(t("landL"))}">
+      ${[["", t("fAll")], ["il", t("israeli")], ["us", t("usShort")]].map(([v, l]) => `<button type="button" class="chip-btn" data-land="${v}" aria-pressed="${land === v}">${esc(l)}</button>`).join("")}</div>` : "";
     const headHtml = `<div class="pad">${back}<div class="browse-head"><div class="view-head"><h1>${esc(b.name())}</h1>
-      <p id="browse-count">${b.total != null ? t("nTitles")(b.total) : "&nbsp;"}</p></div><div class="browse-ctrl">${tog}${sel}</div></div></div>`;
+      <p id="browse-count">${b.total != null ? t("nTitles")(b.total) : "&nbsp;"}</p></div><div class="browse-ctrl">${tog}${sel}</div>${landChips}</div></div>`;
     if (browseSort === "genre") {
       moreTargets = [];
       const rows = (b.rows || []).filter(r => r.ids === null || r.ids.length).map(r => {
@@ -1215,7 +1240,8 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
         return `<section class="shelf"><div class="shelf-head pad"><h2>${esc(genre(r.g))}</h2></div>
           <div class="row">${r.ids === null ? '<div class="skeleton" style="width:var(--poster);aspect-ratio:2/3;height:auto;flex:none"></div>'.repeat(6) : r.ids.map(b.f.type ? cardNT : card).join("") + moreCard(`data-more="${i}"`)}</div></section>`;
       }).join("");
-      return headHtml + rows + footer();
+      const none = !rows && b.rows && onlyMine && myServices.size ? `<div class="list-foot"><span>${esc(t("mineEmpty"))}</span></div>` : "";
+      return headHtml + rows + none + footer();
     }
     return headHtml + `<div class="pad"><div class="grid" id="browse-grid">${b.ids.map(b.f.type ? cardNT : card).join("")}</div><div class="list-foot" id="browse-foot"></div></div>` + footer();
   }
@@ -1659,8 +1685,9 @@ body:not(.scrolled) .top::before, body:not(.scrolled) .top::after { opacity: 0; 
   document.addEventListener("click", e => {
     const el = e.target.closest("button, a"); if (!el) return;
     if (el.dataset.listSvc !== undefined) { listSvc = el.dataset.listSvc; store.set("listSvc", listSvc); render(); return; }
+    if (el.dataset.land !== undefined) { if (land !== el.dataset.land) { land = el.dataset.land; resetBrowse(); render(); } return; }
     if (el.dataset.view) { view = el.dataset.view; clearSearch(); if (!$("#detail").hidden) closeDetail(); render(); window.scrollTo(0, 0); }
-    else if (el.dataset.shelf) { const sh = C.shelves.find(x => x.key === el.dataset.shelf); openBrowse(() => shelfName(sh), shelfFilter(sh), view === "browse" ? prevView : view); }
+    else if (el.dataset.shelf) { const sh = C.shelves.find(x => x.key === el.dataset.shelf); land = ""; openBrowse(() => shelfName(sh), shelfFilter(sh), view === "browse" ? prevView : view); }
     else if (el.dataset.more) { const m = moreTargets[+el.dataset.more]; browseSort = "new"; openBrowse(m.name, m.f, PAGES[view] ? view : prevView); }
     else if (el.dataset.backBrowse !== undefined) { view = prevView || "home"; browse = PAGES[view] ? browse : null; viewKey = ""; render(); window.scrollTo(0, 0); }
     else if (el.dataset.loadMore !== undefined) loadMore();

@@ -58,6 +58,8 @@ Title ids: `Q…` = Wikidata titles; `M…`/`S…` = Israeli movies/series added
   similar to the liked ones (TMDB co-recommendations from `site/taste/*.json`, `site/api/ask.js` LIKE_WEIGHT).
 - **My list** can be sorted by streaming service (a title shows under every service it's on; the visitor's services first)
   and filtered by Netflix / Apple TV (subscription + store) / Disney+ / HBO Max (chips under the sort).
+- **All / Israeli / US chips** sit inside Movies and Series (and their genre pages), not as extra items in the bottom bar (Nadav: it
+  gets crowded). Israeli genre rows have no minimum-votes rule and end with "Other" for titles with no listed genre.
 - **Phone layout**: no sideways page scrolling, no visible scrollbars. Since 2026-12-29 (liquid glass) the top bar fades and
   blurs the page under it and the bottom bar is a floating, clear (not frosted) glass capsule that keeps its full size while scrolling (before: solid top bar, bar flush to the bottom).
 - **Liquid glass**: floating controls only (menu bar, top bar, menus, toast, AI box, phone title sheet), never on each poster in a
